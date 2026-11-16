@@ -1,0 +1,236 @@
+"""Settings, database models, password hashing, sessions and document access rules."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import JSON, Column, DateTime, Integer, String, Text, create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = BACKEND_DIR.parent
+SEED = json.loads((Path(__file__).parent / "seed_data.json").read_text("utf-8"))
+
+
+def _env(name, default=""):
+    return os.environ.get(name, default)
+
+
+def _env_bool(name, default):
+    v = os.environ.get(name)
+    return default if v is None or v.strip() == "" else v.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name) or default)
+    except ValueError:
+        return default
+
+
+def _db_url(url: str) -> str:
+    """Hosting services such as Render hand out postgres:// or postgresql:// addresses; the server uses psycopg 3."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
+class Settings:
+    """All configuration comes from environment variables (see .env.example)."""
+
+    def __init__(self):
+        self.database_url = _db_url(_env("DATABASE_URL", "sqlite:///" + str(BACKEND_DIR / "campusforge.db")))
+        self.secret_key = _env("SECRET_KEY", "")
+        self.admin_email = _env("ADMIN_EMAIL").strip().lower()
+        self.admin_password = _env("ADMIN_PASSWORD")
+        self.admin_name = _env("ADMIN_NAME", "Administrator")
+        self.institution_name = _env("INSTITUTION_NAME", "")
+        self.allowed_domains = [d.strip().lower().lstrip("@") for d in _env("ALLOWED_EMAIL_DOMAINS").split(",") if d.strip()]
+        self.allow_signup = _env_bool("ALLOW_SIGNUP", True)
+        self.auto_approve = _env_bool("AUTO_APPROVE_SIGNUPS", True)
+        self.session_days = _env_int("SESSION_DAYS", 14)
+        self.cookie_secure = _env_bool("COOKIE_SECURE", True)
+        self.anthropic_api_key = _env("ANTHROPIC_API_KEY", "")
+        self.model_default = _env("CLAUDE_MODEL", "claude-sonnet-5-5")
+        self.model_quick = _env("CLAUDE_MODEL_QUICK", "claude-haiku-5-5")
+        self.model_complex = _env("CLAUDE_MODEL_COMPLEX", "claude-opus-5-5")
+        self.web_search = _env_bool("CLAUDE_WEB_SEARCH", True)
+        self.web_search_tool = _env("CLAUDE_WEB_SEARCH_TOOL", "web_search_20250305")
+        self.web_search_max_uses = _env_int("CLAUDE_WEB_SEARCH_MAX_USES", 6)
+        self.ai_daily_limit = _env_int("AI_DAILY_LIMIT", 40)
+        self.frontend_dir = Path(_env("FRONTEND_DIR", str(ROOT_DIR / "frontend")))
+
+
+settings = Settings()
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String(255), unique=True, nullable=False, index=True)
+    name = Column(String(120), nullable=False, default="")
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(20), nullable=False, default="ideas")        # ideas | student | supervisor | admin
+    status = Column(String(20), nullable=False, default="active")     # active | pending | suspended
+    institution = Column(String(160), nullable=False, default="")
+    country = Column(String(2), nullable=False, default="")
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    last_login = Column(DateTime(timezone=True), nullable=True)
+
+
+class SessionToken(Base):
+    __tablename__ = "sessions"
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    created_ts = Column(Integer, nullable=False)
+    expires_ts = Column(Integer, nullable=False, index=True)
+
+
+class Document(Base):
+    """JSON documents addressed by path, e.g. data/users/<id>/p_x, submissions/<id>, org/catalog."""
+    __tablename__ = "documents"
+    path = Column(String(512), primary_key=True)
+    collection = Column(String(512), nullable=False, index=True)
+    doc_id = Column(String(200), nullable=False)
+    owner_id = Column(String(36), nullable=True, index=True)
+    data = Column(JSONType, nullable=False)
+    version = Column(Integer, nullable=False, default=1)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    at_ts = Column(Integer, nullable=False, index=True)
+    user_id = Column(String(36), nullable=True, index=True)
+    action = Column(String(40), nullable=False)
+    detail = Column(JSONType, nullable=True)
+
+
+class Idea(Base):
+    """A project idea a student wrote on the students' page, and the supervisor's review of it."""
+    __tablename__ = "ideas"
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    author_id = Column(String(36), nullable=False, index=True)
+    title = Column(String(160), nullable=False)
+    description = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="new")       # new | review | accepted | changes | declined
+    reply = Column(Text, nullable=False, default="")
+    created_ts = Column(Integer, nullable=False, index=True)
+    reviewed_ts = Column(Integer, nullable=True)
+    reviewed_by = Column(String(36), nullable=True)
+
+
+class AIRequest(Base):
+    __tablename__ = "ai_requests"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    at_ts = Column(Integer, nullable=False, index=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    purpose = Column(String(20), nullable=False)
+    model = Column(String(80), nullable=False)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    web_searches = Column(Integer, nullable=False, default=0)
+    ok = Column(Integer, nullable=False, default=0)
+
+
+def _make_engine(url):
+    if url.startswith("sqlite"):
+        return create_engine(url, connect_args={"check_same_thread": False})
+    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
+
+
+engine = _make_engine(settings.database_url)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+# ---------------------------------------------------------------- passwords and sessions
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return "scrypt$16384$8$1$" + salt.hex() + "$" + dk.hex()
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        _, n, r, p, salt, digest = stored.split("$")
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p), dklen=len(digest) // 2)
+        return hmac.compare_digest(dk.hex(), digest)
+    except (ValueError, TypeError):
+        return False
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def token_digest(token: str) -> str:
+    key = (settings.secret_key or "campusforge-session").encode("utf-8")
+    return hmac.new(key, token.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+# ---------------------------------------------------------------- document access rules
+STAFF = ("admin", "supervisor")
+ROLES = ("ideas", "student", "supervisor", "admin")   # "ideas": a student who can only write and send project ideas
+IDEA_STATUSES = ("new", "review", "accepted", "changes", "declined")
+SEGMENT = re.compile(r"^[A-Za-z0-9_.~:@+\-]{1,200}$")
+
+
+def valid_path(path: str) -> bool:
+    parts = path.split("/")
+    return 1 <= len(parts) <= 15 and all(SEGMENT.match(p) for p in parts)
+
+
+def org_alias(path: str, user) -> str:
+    """Administrators read and write the shared reference catalog through their own workspace path."""
+    if user.role == "admin":
+        for name in ("catalog", "categories"):
+            if path == "data/users/" + user.id + "/" + name:
+                return "org/" + name
+    return path
+
+
+def can_read(user, path: str) -> bool:
+    if user.role == "ideas":
+        return False
+    parts = path.split("/")
+    if parts[0] == "data":
+        return len(parts) >= 4 and parts[1] == "users" and parts[2] == user.id
+    if parts[0] == "submissions":
+        return len(parts) == 2 and (parts[1] == user.id or user.role in STAFF)
+    if parts[0] == "org":
+        return len(parts) == 2
+    return False
+
+
+def can_write(user, path: str) -> bool:
+    if user.role == "ideas":
+        return False
+    parts = path.split("/")
+    if parts[0] == "data":
+        return len(parts) >= 4 and parts[1] == "users" and parts[2] == user.id
+    if parts[0] == "submissions":
+        return len(parts) == 2 and parts[1] == user.id
+    if parts[0] == "org":
+        return len(parts) == 2 and user.role == "admin"
+    return False

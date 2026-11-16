@@ -1,0 +1,129 @@
+# CampusForge AI
+
+منصة لتحويل أفكار مشاريع الطلاب إلى تكوينات تقنية قابلة للتنفيذ. تكشف الفجوات الوظيفية، وتعيد التكوين تلقائيًا عند تعطل أي مورد، وتبحث عن أعمال مشابهة حول العالم. تعمل لكل أنواع المشاريع: الأجهزة وإنترنت الأشياء، والبرمجيات وتطبيقات الويب والجوال، والذكاء الاصطناعي والبيانات، والروبوتات، والصحة، والزراعة، والمنازل الذكية، والأمن، والتقنيات المساعدة، والتصميم الميكانيكي.
+A platform that turns student project ideas into feasible technical configurations. It detects functional gaps, reconfigures when a resource fails, and finds related work worldwide. It works for every kind of project: devices and IoT, software, web and mobile apps, AI and data, robotics, health, agriculture, smart homes, security, assistive technology and mechanical design.
+
+---
+
+## بالعربية
+
+### محتويات الحزمة
+- `frontend/` واجهة الويب ثنائية اللغة (العربية والإنجليزية).
+- `backend/` الخادم (Python وFastAPI) ومحرك FGAR بلغة Python والاختبارات.
+- `docker-compose.yml` لتشغيل كل شيء: قاعدة بيانات PostgreSQL، والخادم، وCaddy الذي يصدر شهادة HTTPS تلقائيًا.
+- `docs/` توثيق الواجهة البرمجية وقاعدة البيانات والمحرك.
+
+### ما تحتاجه
+1. خادم Linux بمعالجين وذاكرة 2 إلى 4 غيغابايت. يكفي خادم سحابي صغير أو خادم من قسم تقنية المعلومات في جامعتك.
+2. تثبيت Docker مع Docker Compose على الخادم.
+3. اسم نطاق (domain) يشير إلى عنوان IP الخادم، مع فتح المنفذين 80 و443.
+4. اختياري: مفتاح Claude API من console.anthropic.com لتفعيل استخراج الوظائف والاكتشاف الدولي والبحث عن المكونات. يجب أيضًا تفعيل البحث في الويب لمؤسستك من الإعدادات هناك. هذه الخدمة مدفوعة حسب الاستخدام.
+
+### الطريقة الأسهل: ملف الإعداد التلقائي
+بعد نسخ المجلد إلى الخادم وفك ضغطه:
+```
+cd campusforge-platform
+bash setup.sh
+```
+يسألك الملف بالعربية أو الإنجليزية عن النطاق وحساب المسؤول ونطاق بريد الجامعة، ثم يطلب مفتاح Claude API. يُكتب المفتاح مخفيًا على خادمك فقط، ويتحقق الملف منه مع Anthropic ويختار النماذج المتاحة لحسابك. بعدها ينشئ كلمات المرور السرية، ويثبّت Docker إن لم يكن مثبتًا، ويشغّل المنصة.
+
+لتغيير مفتاح Claude لاحقًا:
+```
+bash setup.sh --key
+```
+
+### التشغيل على Render (مجانًا، ودون شراء نطاق)
+يحتوي المجلد على ملف `render.yaml` الذي ينشئ في Render خدمة الموقع وقاعدة بيانات PostgreSQL معًا، مع رابط HTTPS جاهز.
+1. ارفع هذا المجلد إلى مستودع **خاص** في GitHub.
+2. أنشئ حسابًا في render.com بالدخول عبر GitHub، واسمح له بالوصول إلى المستودع.
+3. من لوحة Render اختر New ثم Blueprint، واختر المستودع.
+4. املأ القيم التي يطلبها: `ADMIN_EMAIL` (بريد دخولك)، و`ADMIN_PASSWORD` (8 أحرف على الأقل)، و`ADMIN_NAME` (اسمك)، واختياريًا `INSTITUTION_NAME` و`ANTHROPIC_API_KEY`، ثم اضغط Deploy Blueprint.
+5. بعد اكتمال البناء (5 إلى 10 دقائق تقريبًا) افتح الرابط الذي يظهر للخدمة `campusforge-ai`، وادخل بحساب المسؤول. رابط الطلاب هو الرابط نفسه مع `/students`.
+
+حدود الخطة المجانية: تتوقف الخدمة بعد 15 دقيقة دون زيارات، ويستغرق أول فتح بعدها نحو دقيقة. وقاعدة البيانات المجانية (1 غيغابايت) تنتهي بعد 30 يومًا من إنشائها، مع مهلة 14 يومًا لترقيتها إلى خطة مدفوعة قبل حذف بياناتها.
+
+### التشغيل اليدوي (بديل)
+1. انسخ هذا المجلد إلى الخادم.
+2. أنشئ ملف الإعدادات: `cp .env.example .env`
+3. عدّل `.env`:
+   - `DOMAIN` نطاقك.
+   - `POSTGRES_PASSWORD` كلمة مرور قاعدة البيانات (حروف وأرقام فقط).
+   - `SECRET_KEY` مفتاح عشوائي، يمكن توليده بالأمر `openssl rand -hex 32`
+   - `ADMIN_EMAIL` و`ADMIN_PASSWORD` حساب المسؤول الأول.
+   - `INSTITUTION_NAME` اسم جامعتك كما يظهر في صفحة الدخول.
+   - `ALLOWED_EMAIL_DOMAINS` نطاق بريد جامعتك حتى لا يسجّل إلا طلابها.
+   - `ANTHROPIC_API_KEY` إن أردت ميزات Claude.
+4. شغّل المنصة: `docker compose up -d --build`
+5. افتح `https://نطاقك` وادخل بحساب المسؤول.
+
+### بعد التشغيل
+- من «الإدارة» ثم «كتالوج الموارد»: استورد مخزون مختبرك من ملف CSV، ووثّق الأسعار الفعلية.
+- **صفحة الطلاب**: يدخل الطلاب من `https://نطاقك/students`، ولا يرون إلا صفحة واحدة يكتبون فيها عنوان فكرتهم ووصفها ويرسلونها إليك، ثم يتابعون حالتها وردّك. ويرفض الخادم أي طلب آخر من حساباتهم (المشاريع والمحرك والذكاء الاصطناعي والإدارة).
+- تصل الأفكار إلى صفحة «أفكار الطلاب» مع عدّاد للأفكار الجديدة. اختر لكل فكرة قرارًا (قيد المراجعة، أو مقبولة، أو تحتاج تعديلًا، أو غير مقبولة) واكتب ردًّا يراه الطالب، أو اضغط «ابدأ مشروعًا من هذه الفكرة» لتنتقل إلى «مشروع جديد» وفيه وصفها.
+- من الصفحة نفسها تدير صفحة الطلاب: تفتح استقبال الأفكار أو تغلقه، وتكتب رسالة تظهر لهم، وتحدد من ينشئ الحسابات (الطالب بنفسه، أو الطالب بعد موافقتك، أو أنت فقط)، وتعاين الصفحة كما يراها الطلاب. وإلى أن تحفظ هذه الإعدادات أول مرة يُعمل بقيمتي `ALLOW_SIGNUP` و`AUTO_APPROVE_SIGNUPS`.
+- من «الإدارة» ثم «الحسابات» تنشئ حسابات الطلاب، وتعيّن كلمة مرور جديدة لمن نسيها، وتمنح دور «مشرف» لمن يراجع. وإذا أردت أن يستخدم طالب المنصة كاملة فغيّر دوره إلى «طالب: المنصة كاملة».
+- يبقى مشروع كل طالب خاصًا به حتى يضغط «إرسال إلى المشرف». عندها يظهر عندك في «مشاريع الطلاب» مع فحص يجريه الخادم بمحرك FGAR.
+- بعد «الاكتشاف الدولي»، إذا كانت فكرة المشروع موجودة يقترح «مكتشف الميزات الجديدة» ميزات لم يستخدمها أيٌّ من الأعمال التي وُجدت، ويتحقق محرك FGAR من كل ميزة على المشروع نفسه (التكلفة الإضافية والأيام والقطع الجديدة وهل يبقى ضمن الميزانية)، ثم تُضاف بضغطة.
+- الكتالوج المرجعي (الإصدار 3) يضم 150 قطعة وخدمة في 14 فئة، من الحساسات والمحركات والبطاريات والطباعة ثلاثية الأبعاد إلى الاستضافة وقواعد البيانات وخدمات تسجيل الدخول وأطر التطبيقات والنماذج اللغوية، مع 17 مشروعًا نموذجيًا من 15 مجالًا. وتُرقّى الكتالوجات المحفوظة من الإصدار الأول تلقائيًا عند تشغيل الخادم دون أن تضيع أي تعديلات عليها.
+- في «استوديو الاستدامة» يحوّل «مطابِق الإنقاذ» جهازًا قديمًا إلى قطع يفهمها المحرك، ثم يشغّل FGAR على كل مشروع ليعرض ما تجعله أرخص أو أسرع، مع فحص سلامة قبل أي تفكيك. المشاريع التي تُنشأ منه تحمل قطعها المستعادة، ويتحقق الخادم منها قبل اعتمادها.
+
+### الأدوار
+| الدور | ما يستطيعه |
+|---|---|
+| طالب: يرسل الأفكار فقط (دور كل حساب طالب جديد) | صفحة الطلاب وحدها: كتابة فكرة وإرسالها، ومتابعة حالتها وردّ المشرف، وتغيير كلمة مروره |
+| طالب: المنصة كاملة | مشاريعه الخاصة، والإرسال إلى المشرف، وإرسال الأفكار |
+| مشرف | ما سبق، ومراجعة أفكار الطلاب ومشاريعهم المرسلة |
+| مسؤول | ما سبق، وإدارة صفحة الطلاب والكتالوج المشترك والحسابات |
+
+### النسخ الاحتياطي والتحديث
+- نسخة احتياطية: `docker compose exec db pg_dump -U campusforge campusforge > backup.sql`
+- التحديث: استبدل الملفات ثم `docker compose up -d --build`
+
+### تجربة محلية دون نطاق
+```
+pip install -r backend/requirements.txt
+cd backend
+COOKIE_SECURE=false python -m uvicorn app.main:app --port 8000
+```
+ثم افتح http://127.0.0.1:8000 وأنشئ أول حساب، وسيصبح هذا الحساب حساب المسؤول تلقائيًا إذا لم تحدد `ADMIN_EMAIL`.
+
+### الاختبارات
+```
+pip install -r backend/requirements-dev.txt
+cd backend && pytest && python scripts/benchmark.py
+```
+تتحقق الاختبارات من السيناريوهات العشرة المطلوبة، ومن تطابق محرك Python مع محرك المتصفح، ومن الحسابات والصلاحيات والإرسال، ومن مطابِق الإنقاذ (تطابق نسختي Python والمتصفح في 374 حالة، وفحص القطع المستعادة في الخادم)، ومن مستخرج الوظائف دون اتصال (تطابق النسختين في 95 نصًا بالعربية والإنجليزية)، ومن ترقية الكتالوجات المحفوظة، ومن صفحة الطلاب (منع حسابات الأفكار من كل ما عداها، والمراجعة، وإعدادات الصفحة، وإعادة تعيين كلمة المرور).
+
+### ملاحظات مهمة
+- الأمان: كلمات المرور مشفّرة بـ scrypt، والجلسات في ملفات تعريف آمنة، مع حماية من طلبات المواقع الأخرى وتحديد لمحاولات الدخول. استخدم HTTPS دائمًا، وهو يعمل تلقائيًا عبر Caddy.
+- عند استخدام ميزات Claude، يُرسَل وصف المشروع إلى Anthropic عبر الخادم.
+- الكتالوج المرجعي يضم منتجات حقيقية بأسعار استرشادية حتى يتم توثيقها.
+- الدخول حاليًا بالبريد وكلمة المرور مع تقييد نطاق الجامعة. يمكن لاحقًا إضافة الدخول الموحد عبر Microsoft أو Google.
+- قبل نشر المنصة علنًا، استشر وكيل براءات إن كنت تنوي حماية الفكرة، لأن الإفصاح العلني قد يؤثر في شرط الجِدّة.
+
+---
+
+## English
+
+### Requirements
+A Linux server (2 vCPU, 2 to 4 GB RAM) with Docker and Docker Compose, a domain pointing to it, and ports 80 and 443 open. Optional: a Claude API key, with web search enabled for your organisation in the Claude Console.
+
+### Easiest start
+Copy the folder to the server, then run `bash setup.sh`. It asks for the domain, the administrator account, the allowed email domains and the Claude API key (typed hidden, checked with Anthropic), writes `.env`, installs Docker if needed and starts everything. Change the Claude key later with `bash setup.sh --key`.
+
+### Render (free, no domain needed)
+`render.yaml` creates the web service and a PostgreSQL database on Render, with an HTTPS address. Push this folder to a **private** GitHub repository, sign up at render.com with GitHub, choose New > Blueprint and the repository, fill in `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 8 characters), `ADMIN_NAME` and optionally `INSTITUTION_NAME` and `ANTHROPIC_API_KEY`, then Deploy Blueprint. Open the address of the `campusforge-ai` service and sign in; students use the same address with `/students`. On the free plan the service sleeps after 15 minutes without visits (the next visit takes about a minute), and the free database (1 GB) expires 30 days after creation, with 14 days to upgrade it before its data is deleted.
+
+### Manual start
+1. Copy this folder to the server and run `cp .env.example .env`.
+2. Edit `.env`: `DOMAIN`, `POSTGRES_PASSWORD` (letters and digits), `SECRET_KEY` (`openssl rand -hex 32`), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `INSTITUTION_NAME`, `ALLOWED_EMAIL_DOMAINS`, and optionally `ANTHROPIC_API_KEY`.
+3. Run `docker compose up -d --build` and open `https://<your-domain>`.
+
+### Architecture
+Caddy (HTTPS) forwards to the FastAPI app, which serves the bilingual web client and the API and stores data in PostgreSQL. The FGAR engine lives in `backend/app/fgar/engine.py`; the web client runs an identical engine for instant interaction, and `tests/test_equivalence.py` proves both agree. The Salvage Matcher (`backend/app/fgar/salvage.py`) runs the engine in reverse: it maps an unwanted device onto the engine's vocabulary behind a safety gate and reports which projects its parts make cheaper, faster or possible; `tests/test_salvage.py` checks it against the browser version. After global discovery, when the idea already exists, the novelty finder proposes features that none of the found works uses; the FGAR engine checks each one on the student's own project (added cost, days and parts, and whether it stays within budget) and adds it in one step. The reference catalog (version 3) holds 150 parts and services in 14 categories, from sensors, motor drivers, batteries and 3D printing to hosting, databases, sign-in services, app frameworks and language models, with 17 example projects from 15 fields; the offline parser covers all of them in English and Arabic (`tests/test_parser.py`). Saved catalogs from earlier versions are upgraded at start-up without losing edits. See `docs/` for the API, the schema and the engine.
+
+### Students' page
+Students sign in at `https://<your-domain>/students`. A new student account can only write a project idea (a title and a description) and send it to you, then follow its status and your reply; the server refuses every other request from such an account. Ideas arrive on the "Students' ideas" page with a counter of new ones. For each idea you choose a decision (under review, accepted, needs changes, not accepted), write a reply the student reads, or start a project from it. The same page controls the students' page: accepting ideas or not, a message shown to students, who creates accounts (students themselves, students after your approval, or only you) and a preview of the page as students see it. Until you first save these settings, `ALLOW_SIGNUP` and `AUTO_APPROVE_SIGNUPS` apply. In Accounts you create student accounts, set a new password for a student who forgot theirs, and open the whole platform to an account by changing its role to "Student: whole platform".
+
+### Notes
+The web client is a single-page application without a framework, reused from the version that runs inside Claude; it could be migrated to Next.js later. Accounts use email and password with domain restrictions; single sign-on can be added. Reference catalog prices are indicative until verified. Project descriptions are sent to Anthropic only when Claude features are used.
