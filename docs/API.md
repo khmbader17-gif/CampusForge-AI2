@@ -56,4 +56,4 @@ Administrators edit the shared catalog through `data/users/<their id>/catalog`. 
 | POST | `/api/engine/parse` | `{text}` | Offline extraction of functions, budget and deadline |
 
 ## Claude
-`POST /api/ai/json` with `{prompt, tier, purpose}` streams plain text. `purpose` is `discovery`, `parts`, `extract` or `generic`; discovery and parts use live web search when enabled. Errors after streaming has started arrive in-band as `\u0000CF-ERROR:<code>`.
+`POST /api/ai/json` with `{prompt, tier, purpose}` streams plain text. `purpose` is `discovery`, `parts`, `extract`, `sustain`, `inspire`, `novelty` or `generic`; discovery, parts, inspire and novelty (the search for a feature that similar work does not offer) use live web search when enabled. Errors after streaming has started arrive in-band as `\u0000CF-ERROR:<code>`.

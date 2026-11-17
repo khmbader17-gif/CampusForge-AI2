@@ -163,6 +163,59 @@ def test_images_reach_claude_as_content_blocks(monkeypatch):
     assert calls[1]["tools"][0]["name"] == "web_search" and calls[1]["messages"][0]["content"].startswith("Inspiration finder")
 
 
+def test_novelty_search_uses_the_web(monkeypatch):
+    """Claude's search for a new feature runs with live web search and asks for the pages it checked."""
+    calls = []
+
+    class Stream:
+        def __init__(self, kw):
+            calls.append(kw)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        text_stream = iter(["{}"])
+
+        def get_final_message(self):
+            import types
+            return types.SimpleNamespace(stop_reason="end_turn", usage=None, content=[])
+
+    class Client:
+        def __init__(self, api_key=None):
+            import types
+            self.messages = types.SimpleNamespace(stream=lambda **kw: Stream(kw))
+
+    monkeypatch.setattr(ai.anthropic, "Anthropic", Client)
+    monkeypatch.setattr(settings, "web_search", True)
+    prompt = "You are the Novelty module of CampusForge AI.\nUsing only your own knowledge (no web access in this task), find 3 new features that would make the project different."
+    list(ai.stream_answer(prompt, "default", "novelty", lambda f, m: None))
+    sent = calls[0]["messages"][0]["content"]
+    assert calls[0]["tools"][0]["name"] == "web_search" and calls[0]["max_tokens"] == 8000
+    assert "Using the web search tool to find and check real sources, find 3 new features" in sent and "own knowledge" not in sent
+    assert sent.endswith(ai.WEB_RULES["novelty"]) and '"sources"' in sent
+    monkeypatch.setattr(settings, "web_search", False)
+    list(ai.stream_answer(prompt, "default", "novelty", lambda f, m: None))
+    assert "tools" not in calls[1] and calls[1]["messages"][0]["content"] == prompt
+
+
+def test_novelty_purpose_is_accepted(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
+    seen = {}
+
+    def fake(prompt, tier, purpose, on_usage, images=None):
+        seen["purpose"] = purpose
+        yield "{}"
+
+    monkeypatch.setattr(ai, "stream_answer", fake)
+    with TestClient(app) as c:
+        c.post("/api/auth/login", json={"email": "owner@uni.edu", "password": "owner pass 1"}, headers=H)
+        assert c.post("/api/ai/json", json={"prompt": "You are the Novelty module", "purpose": "novelty"}, headers=H).status_code == 200
+        assert seen["purpose"] == "novelty"
+
+
 def test_version1_catalogs_are_upgraded_without_losing_edits():
     """A catalog saved before version 2 keeps the user's edits and gains the parts for every kind of project."""
     from app.main import upgrade_catalog_data, upgrade_categories_data

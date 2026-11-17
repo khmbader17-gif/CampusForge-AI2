@@ -13,6 +13,7 @@ except ImportError:  # pragma: no cover
 WEB_RULES = {
     "discovery": "\nCheck each item with the web search tool before listing it, and add the field \"url\" with the address of the page you relied on. Prefer official pages: the university, the publisher, the patent office or the project repository.",
     "parts": "\nUse the web search tool to check current listings at mainstream distributors, and add the fields \"url\" (the page you used) and \"supplier\" for each item. Prices are still estimates for a single unit.",
+    "novelty": "\nUse the web search tool to look for projects and products like this one that already offer each feature before you propose it. Propose only features you did not find in them, and list in \"sources\" the pages you checked.",
 }
 KNOWLEDGE_ONLY = re.compile(r"Using only your own knowledge \((?:you have )?no web access in this task\),\s*")
 
@@ -47,7 +48,7 @@ def error_code(exc) -> str:
     return "failed"
 
 
-WEB_PURPOSES = ("discovery", "parts", "inspire")
+WEB_PURPOSES = ("discovery", "parts", "inspire", "novelty")
 
 
 def stream_answer(prompt: str, tier: str, purpose: str, on_usage, images=None):

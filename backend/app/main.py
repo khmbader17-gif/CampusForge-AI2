@@ -741,7 +741,7 @@ def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
     used = db.scalar(select(func.count()).select_from(AIRequest).where(AIRequest.user_id == user.id, AIRequest.at_ts >= since)) or 0
     if settings.ai_daily_limit and used >= settings.ai_daily_limit:
         fail(429, "rate_limited")
-    purpose = body.purpose if body.purpose in ("discovery", "parts", "extract", "sustain", "inspire", "generic") else "generic"
+    purpose = body.purpose if body.purpose in ("discovery", "parts", "extract", "sustain", "inspire", "novelty", "generic") else "generic"
     for im in body.images:
         try:
             raw = base64.b64decode(im.data, validate=True)

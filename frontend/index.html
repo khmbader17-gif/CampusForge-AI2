@@ -657,7 +657,17 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .nv-kpis small{color:var(--muted);font-size:11.5px}
 .nv-done{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--ok);font-size:13.5px}
 .nv-done .ic{width:16px;height:16px}
-.nv-sub{margin:16px 0 0;font-size:15px}
+.nv-sub{display:flex;align-items:center;gap:8px;margin:16px 0 6px;font-size:15px}
+.nv-sub .ic{width:17px;height:17px;color:var(--cyan)}
+.nv-ai-block{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0 6px;background:var(--panel2);min-width:0}
+.nv-ai-block>.nv-sub{margin-top:0}
+.nv-ai-block .nv-list{margin-top:10px}
+.nv-ai-status{margin:10px 0 4px}
+.nv-check{display:flex;gap:8px;align-items:flex-start;background:var(--cyan-bg);border-radius:10px;padding:8px 10px;margin:8px 0;min-width:0}
+.nv-check .ic{width:16px;height:16px;flex:none;margin-top:3px;color:var(--cyan)}
+.nv-check p{margin:2px 0;overflow-wrap:anywhere}
+.nv-src a{color:var(--cyan);font-weight:600;text-decoration:none}
+.nv-src a:hover,.nv-src a:focus-visible{text-decoration:underline}
 /* students' portal: the only page a student limited to ideas sees */
 .auth-lede{color:var(--muted);margin:-8px 0 16px;font-size:14.5px}
 .st-app{min-height:100vh;display:flex;flex-direction:column}
@@ -763,7 +773,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
   function sampleCap() {
     async function stream(input, opts) {
       const prompt = typeof input === 'string' ? input : JSON.stringify(input);
-      const purpose = /Global Discovery module/.test(prompt) ? 'discovery' : /purchasable components/.test(prompt) ? 'parts' : /Project Parser/.test(prompt) ? 'extract' : /Inspiration finder/.test(prompt) ? 'inspire' : /Sustainability Studio/.test(prompt) ? 'sustain' : 'generic';
+      const purpose = /Global Discovery module/.test(prompt) ? 'discovery' : /purchasable components/.test(prompt) ? 'parts' : /Project Parser/.test(prompt) ? 'extract' : /Inspiration finder/.test(prompt) ? 'inspire' : /Sustainability Studio/.test(prompt) ? 'sustain' : /Novelty module/.test(prompt) ? 'novelty' : 'generic';
       let images;
       if (opts.images && opts.images.length) { images = []; for (const b of opts.images.slice(0, 6)) images.push({ media_type: /^image\/(jpeg|png|gif|webp)$/.test(b.type) ? b.type : 'image/jpeg', data: await toB64(b) }); }
       let res, text = '';
@@ -1676,7 +1686,7 @@ nv_unused:['Not used in any of the {n} works found','لم يستخدمها أي�
 nv_used:['Used in {k} of the {n} works','مستخدمة في {k} من الأعمال الـ{n}'],
 nv_best:['Best choice','الخيار الأفضل'],
 nv_src_lib:['Platform suggestion','اقتراح المنصة'],
-nv_src_ai:['AI suggestion: check it','اقتراح الذكاء الاصطناعي: تحقّق منه'],
+nv_src_ai:['Claude’s suggestion from its own knowledge: check it','اقتراح Claude من معرفته: تحقّق منه'],nv_src_ai_web:['Found by Claude with web search','وجدها Claude بالبحث في الويب'],
 nv_closest_ai:['Closest work','أقرب عمل'],
 nv_adds:['Adds','تضيف'],
 nv_reuses:['(and uses what you have: {x})','(وتستفيد مما لديك: {x})'],
@@ -1694,12 +1704,12 @@ nv_view_graph:['See it in the graph','اعرضها في المخطط'],
 nv_added_toast:['“{f}” added. The project now costs {c}.','أُضيفت «{f}»، وأصبحت تكلفة المشروع {c}.'],
 nv_more:['Show {n} more','عرض {n} أخرى'],
 nv_less:['Show fewer','عرض أقل'],
-nv_ai:['Suggest more features with AI','اقترح ميزات أخرى بالذكاء الاصطناعي'],
-nv_ai_busy:['Thinking…','جارٍ التفكير…'],
-nv_ai_h:['Suggested by AI and checked by the engine','اقترحها الذكاء الاصطناعي وتحقّق منها المحرك'],
+nv_ai_start:['Ask Claude for a new feature','اطلب من Claude ميزة جديدة'],nv_ai_more:['Look for other features','ابحث عن ميزات أخرى'],
+nv_ai_busy_web:['Claude is searching the web for features that similar projects and products do not offer…','يبحث Claude في الويب عن ميزات لا تقدمها المشاريع والمنتجات المشابهة…'],nv_ai_busy_k:['Claude is looking for features that the works found do not offer…','يبحث Claude عن ميزات لا تقدمها الأعمال المكتشفة…'],nv_ai_wait:['This can take a minute or two. You can keep reading meanwhile.','قد يستغرق ذلك دقيقة أو دقيقتين، ويمكنك متابعة القراءة في أثناء ذلك.'],
+nv_ai_h:['New features Claude looked for, checked by the engine','ميزات جديدة بحث عنها Claude وتحقّق منها المحرك'],nv_ai_intro_web:['When your idea already exists, Claude searches the web for features that similar projects and products do not offer, and the FGAR engine checks each one on your project.','عندما تكون فكرتك موجودة، يبحث Claude في الويب عن ميزات لا تقدمها المشاريع والمنتجات المشابهة، ويتحقق محرك FGAR من كل ميزة على مشروعك.'],nv_ai_intro_k:['Claude proposes features that the works found do not offer, from its own knowledge, and the FGAR engine checks each one on your project.','يقترح Claude من معرفته ميزات لا تقدمها الأعمال المكتشفة، ويتحقق محرك FGAR من كل ميزة على مشروعك.'],nv_ai_nofit:['The features Claude found need parts that the catalog does not have yet. Look for other features.','تحتاج الميزات التي وجدها Claude قطعًا غير موجودة في الكتالوج بعد، فابحث عن ميزات أخرى.'],nv_ai_need_key:['Add your Claude API key so Claude can search for a new feature for your project.','أضف مفتاح Claude API ليبحث Claude عن ميزة جديدة لمشروعك.'],nv_checked:['What Claude checked','ما تحقّق منه Claude'],nv_find_none:['Not found in the similar work checked','لم يجدها في الأعمال المشابهة التي بحث فيها'],nv_find_rare:['Rare in similar work','نادرة في الأعمال المشابهة'],nv_sources:['Pages checked','الصفحات التي راجعها'],nv_lib_h:['From the platform’s feature library','ميزات من مكتبة المنصة'],act_nvsearch_web:['{p}: Claude searched the web and found {n} new features.','{p}: بحث Claude في الويب ووجد {n} من الميزات الجديدة.'],act_nvsearch:['{p}: Claude proposed {n} new features.','{p}: اقترح Claude {n} من الميزات الجديدة.'],rp_h_nvsearch_web:['Claude searched the web for new features and found {n}.','بحث Claude في الويب عن ميزات جديدة ووجد {n}.'],rp_h_nvsearch:['Claude proposed {n} new features from its own knowledge.','اقترح Claude من معرفته {n} من الميزات الجديدة.'],rp_nv_web:['Found by Claude with web search; pages checked: {x}','وجدها Claude بالبحث في الويب؛ الصفحات التي راجعها: {x}'],rp_nv_nosrc:['not listed','لم تُذكر'],rp_nv_k:['Suggested by Claude from its own knowledge','اقترحها Claude من معرفته'],
 n_day:['{n} day','{n} يوم'],
-nv_ai_done:['{n} AI features suggested and checked by the engine.','اقترح الذكاء الاصطناعي {n} من الميزات وتحقّق منها المحرك.'],
-nv_none:['The features in the library are already in your project or used by the works found. Try the AI suggestions.','ميزات المكتبة موجودة في مشروعك أو مستخدمة في الأعمال المكتشفة. جرّب اقتراحات الذكاء الاصطناعي.'],
+nv_ai_done:['Claude found {n} new features, and the engine checked them on your project.','وجد Claude {n} من الميزات الجديدة، وتحقّق منها المحرك على مشروعك.'],
+nv_none:['The features in the library are already in your project or used by the works found.','ميزات المكتبة موجودة في مشروعك أو مستخدمة في الأعمال المكتشفة.'],
 nv_note:['This compares your project only with the works found in this search. It does not prove that nobody has built it, and it is not a novelty or patentability opinion.','تقارن هذه النتيجة مشروعك بالأعمال التي وجدها هذا البحث فقط، ولا تثبت أن أحدًا لم يبنِ هذه الميزة، وليست رأيًا في الجِدّة أو قابلية الحصول على براءة اختراع.'],
 rp_nv_h:['Features added to set the project apart','ميزات أُضيفت لتمييز المشروع'],
 rp_nv_p:['Proposed after global discovery and checked by the FGAR engine. The comparison covers only the works found in that search.','اقتُرحت بعد الاكتشاف الدولي وتحقّق منها محرك FGAR، والمقارنة تشمل الأعمال التي وجدها ذلك البحث فقط.'],
@@ -4313,7 +4323,7 @@ rp_h_novelty:['New feature added after discovery: “{f}” (project cost {c}).'
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const FOUND = 0.6, CLOSE = 0.3;                     // share of the project's capabilities covered by the closest work
   const COMPUTE = 10;                                 // features checked with the engine per request
   const T = (en, ar) => ({ en, ar });
@@ -4552,29 +4562,41 @@ rp_h_novelty:['New feature added after discovery: “{f}” (project cost {c}).'
     return { verdict: v, works, list, candidates: cands.length, items: (items || []).length };
   }
 
-  /* ---------------- optional AI suggestions, held to the same checks ---------------- */
-  function aiPrompt(project, items, tags) {
+  /* ---------------- AI features: Claude looks for features that similar work does not offer ----------------
+     The prompt starts with the "own knowledge" sentence that the server and the visitor's key replace with
+     "Using the web search tool ..." when live search is on, so one prompt serves both. Every answer is held to
+     the same checks as the library: the engine's vocabulary, then the FGAR engine on the student's project. */
+  function aiPrompt(project, items, tags, opts) {
+    opts = opts || {};
     const capIds = Object.keys(tags).filter(k => tags[k].kind === 'cap');
     const pc = projectCaps(project);
     const works = (items || []).slice(0, 12).map((it, i) => (i + 1) + '. ' + it.title + ' (' + it.type + (it.year ? ', ' + it.year : '') + '): ' +
       ((it.summary && it.summary.en) || '') + (it.capabilities && it.capabilities.length ? ' [capabilities: ' + it.capabilities.join(', ') + ']' : '')).join('\n');
-    return ['You are the Novelty module of CampusForge AI. A university student\'s project idea already exists in similar work found worldwide (listed below). Propose 3 new features that would make the project different from every listed work.',
+    const avoid = uniq((opts.avoid || []).map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean)).slice(0, 30);
+    return ['You are the Novelty module of CampusForge AI. A university student\'s project idea already exists in similar work found worldwide (listed below).',
+      'Using only your own knowledge (no web access in this task), find 3 new features that would make the project different from the listed works and from other similar projects and products.',
       'Rules:',
-      '- Judge only from the listed works: each feature must be something none of them does. Name the closest listed work and what it lacks.',
+      '- Each feature must be something none of the listed works does. Name the closest listed work and what it lacks.',
+      '- Before you propose a feature, look for similar projects and products that already offer it, and propose only features you did not find in them. Say in one sentence what you compared or searched ("checked_en", "checked_ar"). Set "finding" to "none_found" when none of the similar projects and products you checked offers it, or "rare" when only a few do.',
       '- Each feature must be buildable by a student team in one semester and described with 1 to 3 capability ids from the list below, preferring ids the project does not have yet.',
-      '- Do not claim that the feature is new to the world, novel or patentable; write "not seen in the listed works".',
+      '- Do not claim that the feature is new to the world, novel or patentable; write "not seen in the listed works" or "not found in the similar work checked".',
+      '- "sources" lists up to 3 pages you checked, each with its title and url. Leave it empty unless you checked those pages with web search in this task.',
+      avoid.length ? '- Do not propose these features again; they were already proposed or added: ' + avoid.join('; ') + '.' : null,
       '- Keep each sentence under 25 words. Write the Arabic in Modern Standard Arabic.',
       'Reply with only one JSON object:',
-      '{"features":[{"name_en":"short name","name_ar":"the same in Arabic","why_en":"one sentence on the value","why_ar":"the same in Arabic","capabilities":["capability ids"],"closest_en":"closest listed work and what it lacks","closest_ar":"the same in Arabic"}]}',
+      '{"features":[{"name_en":"short name","name_ar":"the same in Arabic","why_en":"one sentence on the value","why_ar":"the same in Arabic","capabilities":["capability ids"],"closest_en":"closest listed work and what it lacks","closest_ar":"the same in Arabic","checked_en":"what you compared or searched, one sentence","checked_ar":"the same in Arabic","finding":"none_found or rare","sources":[{"title":"page title","url":"https://..."}]}]}',
       '', 'Capability ids:', capIds.map(c => '- ' + c + ': ' + tags[c].en).join('\n'),
       '', 'Project: ' + ((project.title && project.title.en) || '') + (project.domain ? ' (field: ' + project.domain + ')' : ''),
       'Description: ' + String((project.description && (project.description.en || project.description.ar)) || '').slice(0, 1500),
       'Functions: ' + (project.functions || []).map(f => (f.name && (f.name.en || f.name.ar)) || f.id).join('; '),
       'Capabilities it already has: ' + pc.join(', '),
-      '', 'Similar work found:', works].join('\n');
+      '', 'Similar work found:', works].filter(x => x !== null).join('\n');
   }
   const str = (s, n) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
-  function fromAI(raw, capIds) {
+  const webUrl = u => { u = typeof u === 'string' ? u.trim().slice(0, 600) : ''; return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
+  /* opts.web: the answer came with live web search. Without it any "sources" are dropped, since nothing was checked. */
+  function fromAI(raw, capIds, opts) {
+    opts = opts || {};
     const caps = new Set(capIds), seen = new Set(), out = [];
     for (const x of (raw && Array.isArray(raw.features) ? raw.features : []).slice(0, 6)) {
       if (!x || typeof x !== 'object') continue;
@@ -4582,8 +4604,18 @@ rp_h_novelty:['New feature added after discovery: “{f}” (project cost {c}).'
       const cs = uniq((Array.isArray(x.capabilities) ? x.capabilities : []).filter(c => typeof c === 'string' && caps.has(c))).slice(0, 4);
       if ((!en && !ar) || !cs.length || seen.has((en || ar).toLowerCase())) continue;
       seen.add((en || ar).toLowerCase());
+      const urls = new Set(), sources = [];
+      if (opts.web && Array.isArray(x.sources)) {
+        for (const s of x.sources) {
+          const url = s && typeof s === 'object' ? webUrl(s.url) : '';
+          if (!url || urls.has(url)) continue;
+          urls.add(url); sources.push({ title: str(s.title, 120), url });
+          if (sources.length === 3) break;
+        }
+      }
       out.push({ name: { en: en || ar, ar: ar || en }, why: { en: str(x.why_en, 300), ar: str(x.why_ar, 300) }, caps: cs,
-        closest: { en: str(x.closest_en, 240), ar: str(x.closest_ar, 240) } });
+        closest: { en: str(x.closest_en, 240), ar: str(x.closest_ar, 240) }, checked: { en: str(x.checked_en, 240), ar: str(x.checked_ar, 240) },
+        finding: x.finding === 'none_found' || x.finding === 'rare' ? x.finding : '', sources, web: !!opts.web });
     }
     return out.slice(0, 5);
   }
@@ -4595,8 +4627,9 @@ rp_h_novelty:['New feature added after discovery: “{f}” (project cost {c}).'
     const out = [];
     features.forEach((f, i) => {
       const fresh = f.caps.filter(c => pc.indexOf(c) < 0), key = fresh.length ? fresh : f.caps;
-      const c = { id: 'ai' + (i + 1), source: 'ai', key, caps: f.caps, name: f.name, why: f.why, closest: f.closest, fit: 2, w: 2, reuse: f.caps.length - fresh.length,
-        used: usedBy(key, works, true) };
+      const c = { id: 'ai' + (i + 1), source: 'ai', key, caps: f.caps, name: f.name, why: f.why, closest: f.closest,
+        checked: f.checked || { en: '', ar: '' }, finding: f.finding || '', sources: f.sources || [], web: !!f.web,
+        fit: 2, w: 2, reuse: f.caps.length - fresh.length, used: usedBy(key, works, true) };
       c.feas = feasibility(E, project, catalog, opts, c.caps, c.name);
       if (c.feas.status !== 'none') out.push(c);
     });
@@ -5983,6 +6016,7 @@ function activityHTML(list, limit) {
     else if (h.kind === 'reset') txt = t('act_reset', { p: pn });
     else if (h.kind === 'discover') txt = t('act_discover', { p: pn, n: num(h.n, 0) });
     else if (h.kind === 'novelty') txt = t('act_novelty', { p: pn, f: esc(tx(h.name || {})) }) + `<small class="d-block muted">${t(h.unused ? 'nv_unused' : 'nv_used', { k: num(h.used || 0, 0), n: num(h.of || 0, 0) })} · ${nvDelta(h.dc || 0, 'cost')} · ${nvDelta(h.dd || 0, 'days')}</small>`;
+    else if (h.kind === 'novelty-search') txt = t(h.web ? 'act_nvsearch_web' : 'act_nvsearch', { p: pn, n: num(h.n || 0, 0) });
     else if (h.kind === 'salvage') txt = t('act_salvage', { p: pn, x: esc(h.item ? (S.lang === 'ar' ? h.item.ar : h.item.en) : ''), k: num(h.used || 0, 0) }) + (h.ref != null ? `<small class="d-block muted">${t('act_salvage_meta', { a: omr(h.ref), b: omr(h.cost) })}</small>` : '');
     else txt = t('act_edit', { p: pn });
     return `<li class="act-${h.kind}"><span class="dot"></span><div>${txt}<time class="d-block muted small">${fdate(h.ts, true)}</time></div></li>`;
@@ -6395,7 +6429,7 @@ function reportDocHTML(p) {
   const hist = (p.history || []).slice().reverse().slice(0, 25);
   const histTxt = h => h.kind === 'event' ? t('rp_h_event', { ch: listJoin((h.changes || []).map(c => resLabel(c.res) + ' → ' + stLabel(c.to))), e: num(h.evaluated, 0), n: num(h.total, 0), u: num(h.unresolved, 0), a: num(h.atRisk, 0) })
     : h.kind === 'apply' ? t('rp_h_apply', { ch: listJoin((h.changes || []).map(c => esc(compLabel(p, c.comp)) + ': ' + (c.from ? resLabel(c.from) : '–') + ' → ' + (c.to ? resLabel(c.to) : '–'))) || t('no_changes'), c: omr(h.cost) })
-      : h.kind === 'reset' ? t('rp_h_reset') : h.kind === 'salvage' ? t('rp_h_salvage', { x: esc(h.item ? (S.lang === 'ar' ? h.item.ar : h.item.en) : ''), k: num(h.used || 0, 0), a: h.ref != null ? omr(h.ref) : '–', b: omr(h.cost) }) : h.kind === 'discover' ? t('rp_h_discover', { n: num(h.n, 0) }) : h.kind === 'novelty' ? t('rp_h_novelty', { f: esc(tx(h.name || {})), c: omr(h.cost || 0) }) : h.kind === 'edit' ? t('act_edit', { p: esc(tx(p.title)) }) : t('rp_h_create');
+      : h.kind === 'reset' ? t('rp_h_reset') : h.kind === 'salvage' ? t('rp_h_salvage', { x: esc(h.item ? (S.lang === 'ar' ? h.item.ar : h.item.en) : ''), k: num(h.used || 0, 0), a: h.ref != null ? omr(h.ref) : '–', b: omr(h.cost) }) : h.kind === 'discover' ? t('rp_h_discover', { n: num(h.n, 0) }) : h.kind === 'novelty' ? t('rp_h_novelty', { f: esc(tx(h.name || {})), c: omr(h.cost || 0) }) : h.kind === 'novelty-search' ? t(h.web ? 'rp_h_nvsearch_web' : 'rp_h_nvsearch', { n: num(h.n || 0, 0) }) : h.kind === 'edit' ? t('act_edit', { p: esc(tx(p.title)) }) : t('rp_h_create');
   return `<article id="report-doc" class="paper" lang="${S.lang}" dir="${S.lang === 'ar' ? 'rtl' : 'ltr'}">
     <p class="rp-meta">CampusForge AI, ${t('rp_kind')}</p>
     <h1>${esc(tx(p.title))}</h1>
@@ -6938,6 +6972,8 @@ async function runDiscovery() {
   /* the verdict and the features that would set the idea apart come first after a search */
   const nv = st.phase !== 'error' && S.route === 'discover' && $('#nv-panel');
   if (nv) nv.scrollIntoView({ behavior: mm('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth', block: 'start' });
+  /* when the idea already exists, Claude starts looking for a feature that sets it apart */
+  if (st.phase === 'done') nvAfterDiscovery(p);
 }
 function dcCard(p, it, i, pc, live) {
   const shared = pc.filter(c => it.capabilities.indexOf(c) >= 0);
@@ -8476,7 +8512,10 @@ ON['sv-kit'] = el => { const sv = upState().sv; if (!sv) return; const s = new S
 
 /* ---------------- novelty after global discovery: a feature none of the found works uses ---------------- */
 const NV = window.CF_NOVELTY;
-const nvBox = () => S.ui.nv || (S.ui.nv = { pid: null, key: '', res: null, more: false, busy: false });
+const nvBox = () => S.ui.nv || (S.ui.nv = { pid: null, key: '', res: null, more: false, ai: {} });
+/* Claude's search for each project: whether it runs, its last error, and the discoveries it already followed */
+const nvAI = pid => { const b = nvBox(); return b.ai[pid] || (b.ai[pid] = { busy: false, err: '', auto: {}, ctrl: null }); };
+const nvAIOk = () => { const smp = S.caps.sample; return !(smp === null || S.caps.sampleHidden); };
 function nvKey(p) {
   return [p.discovery.ts, (p.discovery.ai && p.discovery.ai.ts) || 0, S.catStamp, E.configSignature(p, p.current.config), p.components.length,
     p.functions.length, JSON.stringify(p.current.overrides || {}), (p.features || []).length, JSON.stringify(S.ws.weights)].join('|');
@@ -8502,18 +8541,48 @@ function nvDelta(x, kind) {
   const v = '<bdi dir="ltr">' + (x > 0 ? '+' : '−') + num(Math.abs(x), kind === 'cost' ? 2 : 0) + '</bdi>';
   return kind === 'cost' ? t('omr', { v }) : t(S.lang !== 'ar' && Math.abs(x) === 1 ? 'n_day' : 'n_days', { n: v });
 }
-function nvCardHTML(p, c, i, n) {
+const nvLinks = sources => listJoin(sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.title || s.url)}">${esc(hostOf(s.url))}</a>`));
+/* what Claude compared or searched before proposing a feature, and the pages it read */
+function nvCheckHTML(c) {
+  const checked = tx(c.checked);
+  if (!checked && !c.finding && !(c.sources && c.sources.length)) return '';
+  return `<div class="nv-check">${icon(c.web ? 'globe' : 'spark')}<div>
+    ${c.finding ? `<p class="small">${chip(t(c.finding === 'rare' ? 'nv_find_rare' : 'nv_find_none'), c.finding === 'rare' ? 'info' : 'ok')}</p>` : ''}
+    ${checked ? `<p class="small"><b>${t('nv_checked')}:</b> ${esc(checked)}</p>` : ''}
+    ${c.sources && c.sources.length ? `<p class="small nv-src"><b>${t('nv_sources')}:</b> ${nvLinks(c.sources)}</p>` : ''}</div></div>`;
+}
+function nvCardHTML(p, c, best, n) {
   const pc = NV.projectCaps(p), fresh = c.caps.filter(x => pc.indexOf(x) < 0), reused = c.caps.filter(x => pc.indexOf(x) >= 0), f = c.feas;
   const status = f.status === 'ok' ? chip(t('nv_within'), 'ok')
     : chip(f.need && f.need.budget ? t('nv_need_budget', { b: omr(f.need.budget) }) : t('nv_need_deadline', { d: ndays(f.need.deadline) }), 'risk');
-  return `<article class="nv-card${i === 0 ? ' best' : ''}"><header><div><h3>${esc(tx(c.name))}</h3>
-      <p class="tags">${i === 0 && c.used.length === 0 && f.status === 'ok' ? chip(t('nv_best'), 'ok') + ' ' : ''}${c.used.length === 0 ? chip(t('nv_unused', { n: num(n, 0) }), 'cyan') : chip(t('nv_used', { k: num(c.used.length, 0), n: num(n, 0) }), 'risk')} ${chip(t(c.source === 'ai' ? 'nv_src_ai' : 'nv_src_lib'), 'info')}</p></div></header>
+  const src = c.source !== 'ai' ? chip(t('nv_src_lib'), 'info') : chip(t(c.web ? 'nv_src_ai_web' : 'nv_src_ai'), c.web ? 'cyan' : 'info');
+  return `<article class="nv-card${best ? ' best' : ''}"><header><div><h3>${esc(tx(c.name))}</h3>
+      <p class="tags">${best && c.used.length === 0 && f.status === 'ok' ? chip(t('nv_best'), 'ok') + ' ' : ''}${c.used.length === 0 ? chip(t('nv_unused', { n: num(n, 0) }), 'cyan') : chip(t('nv_used', { k: num(c.used.length, 0), n: num(n, 0) }), 'risk')} ${src}</p></div></header>
     ${tx(c.why) ? `<p class="small">${esc(tx(c.why))}</p>` : ''}
     ${c.source === 'ai' && tx(c.closest) ? `<p class="small muted"><b>${t('nv_closest_ai')}:</b> ${esc(tx(c.closest))}</p>` : ''}
+    ${c.source === 'ai' ? nvCheckHTML(c) : ''}
     <p class="small"><b>${t('nv_adds')}:</b> ${listJoin((fresh.length ? fresh : c.caps).map(x => esc(tagLabel(x))))}${reused.length && fresh.length ? ` <span class="muted">${t('nv_reuses', { x: listJoin(reused.map(x => esc(tagLabel(x)))) })}</span>` : ''}</p>
     <p class="small"><b>${t('nv_new_parts')}:</b> ${f.newRes && f.newRes.length ? listJoin(f.newRes.slice(0, 5).map(resLabel)) + (f.newRes.length > 5 ? '…' : '') : t('nv_no_parts')}</p>
     <div class="nv-kpis"><span><b class="nw">${nvDelta(f.delta.cost, 'cost')}</b><small>${t('cost')}</small></span><span><b class="nw">${nvDelta(f.delta.days, 'days')}</b><small>${t('nv_time')}</small></span><span>${status}</span></div>
     <footer><button class="btn small ${f.status === 'ok' ? 'primary' : 'ghost'}" data-act="nv-add" data-v="${esc(c.id)}" ${f.status === 'ok' ? '' : 'disabled'}>${icon('plus')}<span>${t('nv_add')}</span></button></footer></article>`;
+}
+/* Claude's part of the panel: it runs by itself after a discovery that finds the idea, or on request */
+function nvAIBlockHTML(p, res, n) {
+  const a = nvAI(p.id), web = liveSearch(), ok = nvAIOk(), ai = p.discovery.ai;
+  const asked = ai && ai.features ? ai.features.length : 0, added = new Set((p.features || []).map(f => f.key));
+  const waiting = ai && ai.features ? ai.features.filter(f => !added.has('ai:' + f.name.en)).length : 0;
+  let status = '';
+  if (a.busy) status = `<div class="dc-status busy nv-ai-status" role="status"><span class="spin" aria-hidden="true"></span><div><b>${t(web ? 'nv_ai_busy_web' : 'nv_ai_busy_k')}</b><small class="d-block">${t('nv_ai_wait')}</small></div><button class="btn small ghost" data-act="nv-ai-stop">${t('dc_cancel')}</button></div>`;
+  else if (a.err) status = `<div class="dc-status err nv-ai-status">${icon('alert')}<div><b>${a.err}</b></div>${ok ? `<button class="btn small ghost" data-act="nv-ai">${t('dc_retry')}</button>` : ''}</div>`;
+  const cards = res.ai.length ? `<div class="nv-list">${res.ai.map((c, i) => nvCardHTML(p, c, i === 0, n)).join('')}</div>` : '';
+  const nofit = !a.busy && asked && waiting && !res.ai.length ? `<p class="hint">${t('nv_ai_nofit')}</p>` : '';
+  let foot = '';
+  if (!a.busy) {
+    if (ok) foot = `<div class="row-btns"><button class="btn small ${res.ai.length ? 'ghost' : 'primary'}" data-act="nv-ai">${icon('spark')}<span>${t(asked ? 'nv_ai_more' : 'nv_ai_start')}</span></button></div>`;
+    else foot = window.CF_LOCAL ? `<p class="hint">${t('nv_ai_need_key')} <button class="linkish" data-act="claude-key">${t('lk_btn')}</button></p>` : `<p class="hint">${t(unavailableKey())}</p>`;
+  }
+  const intro = res.ai.length || a.busy ? '' : `<p class="small">${t(web ? 'nv_ai_intro_web' : 'nv_ai_intro_k')}</p>`;
+  return `<div class="nv-ai-block" id="nv-ai"><h3 class="nv-sub">${icon('spark')}<span>${t('nv_ai_h')}</span></h3>${intro}${status}${cards}${nofit}${foot}</div>`;
 }
 function nvPanelHTML(p) {
   const dc = p.discovery;
@@ -8523,16 +8592,57 @@ function nvPanelHTML(p) {
   const st = nvBox(), v = res.verdict, n = dc.items.length, b = v.best, it = b && dc.items[b.index];
   const head = v.level === 'found' ? 'nv_h_found' : v.level === 'close' ? 'nv_h_close' : 'nv_h_new';
   const closest = it ? t('nv_closest', { t: '<bdi>' + esc(it.title) + '</bdi>', s: num(b.shared, 0), n: num(b.total, 0), p: pct(b.ratio) }) : '';
-  const list = st.more ? res.list : res.list.slice(0, 4);
-  const smp = S.caps.sample, aiOk = !(smp === null || S.caps.sampleHidden);
+  const list = st.more ? res.list : res.list.slice(0, 4), aiFirst = res.ai.length > 0;
   return `<section class="panel nv-panel lvl-${v.level}" id="nv-panel"><div class="nv-head">${icon(v.level === 'found' ? 'alert' : 'spark')}<div><h2>${t(head)}</h2>${closest ? `<p class="small">${closest}</p>` : ''}</div></div>
     ${p.features && p.features.length ? `<p class="nv-done">${icon('check')}<span>${t('nv_added_list', { x: listJoin(p.features.map(f => '<b>' + esc(tx(f.name)) + '</b>')) })}</span> <a href="#graph">${t('nv_view_graph')}</a></p>` : ''}
+    ${nvAIBlockHTML(p, res, n)}
+    <h3 class="nv-sub">${t('nv_lib_h')}</h3>
     <p>${t(v.level === 'new' ? 'nv_p_new' : 'nv_p_found', { n: num(n, 0) })}</p>
-    ${res.list.length ? `<div class="nv-list">${list.map((c, i) => nvCardHTML(p, c, i, n)).join('')}</div>` : `<p class="hint">${t('nv_none')}</p>`}
-    ${res.ai.length ? `<h3 class="nv-sub">${t('nv_ai_h')}</h3><div class="nv-list">${res.ai.map(c => nvCardHTML(p, c, -1, n)).join('')}</div>` : ''}
-    <div class="row-btns">${res.list.length > 4 ? `<button class="btn small ghost" data-act="nv-more">${t(st.more ? 'nv_less' : 'nv_more', { n: num(res.list.length - 4, 0) })}</button>` : ''}
-      ${aiOk ? `<button class="btn small ghost" data-act="nv-ai" ${st.busy ? 'disabled' : ''}>${icon('spark')}<span>${t(st.busy ? 'nv_ai_busy' : 'nv_ai')}</span></button>` : ''}</div>
+    ${res.list.length ? `<div class="nv-list">${list.map((c, i) => nvCardHTML(p, c, !aiFirst && i === 0, n)).join('')}</div>` : `<p class="hint">${t('nv_none')}</p>`}
+    ${res.list.length > 4 ? `<div class="row-btns"><button class="btn small ghost" data-act="nv-more">${t(st.more ? 'nv_less' : 'nv_more', { n: num(res.list.length - 4, 0) })}</button></div>` : ''}
     <p class="note">${t('nv_note')}</p></section>`;
+}
+/* Claude looks for features that the found works and other similar projects do not offer; each round adds to the
+   earlier ones and never repeats a feature already proposed or added. */
+async function nvRunAI(p, auto) {
+  const a = nvAI(p.id);
+  if (!p.discovery || !p.discovery.items || a.busy) return;
+  a.busy = true; a.err = ''; a.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (S.route === 'discover' && activeP() === p) render();
+  try {
+    const prev = (p.discovery.ai && p.discovery.ai.features) || [], web = liveSearch();
+    let shown = [];
+    try { shown = nvResult(p).list.slice(0, 6).map(c => c.name.en); } catch (e) { shown = []; }
+    const avoid = shown.concat(prev.map(f => f.name.en), (p.features || []).map(f => tx(f.name) && f.name.en));
+    const r = await askJSON(NV.aiPrompt(p, p.discovery.items, D.TAGS, { avoid }), { tier: 'default', signal: a.ctrl ? a.ctrl.signal : null });
+    const seen = new Set(prev.map(f => f.name.en.toLowerCase()));
+    const fresh = NV.fromAI(r.value, capIds(), { web }).filter(f => !seen.has(f.name.en.toLowerCase()));
+    if (!fresh.length) throw { code: r.code === 'cancelled' ? 'cancelled' : 'empty_result' };
+    p.discovery.ai = { ts: Date.now(), web, rounds: ((p.discovery.ai && p.discovery.ai.rounds) || 0) + 1, features: fresh.concat(prev).slice(0, 9) };
+    p.history.push({ ts: Date.now(), kind: 'novelty-search', n: fresh.length, web });
+    saveProject(p);
+    const names = new Set(fresh.map(f => f.name.en));
+    const fit = nvResult(p).ai.filter(c => names.has(c.name.en)).length;
+    toast(fit ? t('nv_ai_done', { n: num(fit, 0) }) : t('nv_ai_nofit'), fit ? 'ok' : 'warn');
+  } catch (e) {
+    const code = e && e.code;
+    a.err = code === 'cancelled' ? '' : claudeErrText(code);
+    if (a.err && !auto) toast(a.err, 'warn');
+  }
+  a.busy = false; a.ctrl = null;
+  if (S.route === 'discover' && activeP() === p) render();
+}
+/* After a discovery that finds the idea (or something close), Claude starts looking for a new feature by itself,
+   once for that discovery. */
+function nvAfterDiscovery(p) {
+  if (!NV || !p || !p.discovery || !p.discovery.items || !p.discovery.items.length || !nvAIOk()) return;
+  const a = nvAI(p.id);
+  if (a.auto[p.discovery.ts] || a.busy) return;
+  let level = 'none';
+  try { level = nvResult(p).verdict.level; } catch (e) { return; }
+  if (level !== 'found' && level !== 'close') return;
+  a.auto[p.discovery.ts] = true;
+  nvRunAI(p, true);
 }
 ACT['nv-more'] = () => { const st = nvBox(); st.more = !st.more; render(); };
 ACT['nv-add'] = el => {
@@ -8550,34 +8660,22 @@ ACT['nv-add'] = el => {
   const before = clone(p.current.config);
   p.current.config = cfg;
   const n = p.discovery.items.length;
-  p.features = (p.features || []).concat([{ key: c.source + ':' + (c.source === 'ai' ? c.name.en : c.id), id: c.id, source: c.source, name: clone(c.name), caps: c.caps.slice(), fn: w.fnId,
-    unused: c.used.length === 0, used: c.used.length, of: n, dc: c.feas.delta.cost, dd: c.feas.delta.days, cost: c.feas.after.cost, days: c.feas.after.days, ts: Date.now() }]);
+  const proof = c.source === 'ai' ? { web: !!c.web, sources: (c.sources || []).slice(0, 3), checked: clone(c.checked || { en: '', ar: '' }), finding: c.finding || '' } : {};
+  p.features = (p.features || []).concat([Object.assign({ key: c.source + ':' + (c.source === 'ai' ? c.name.en : c.id), id: c.id, source: c.source, name: clone(c.name), caps: c.caps.slice(), fn: w.fnId,
+    unused: c.used.length === 0, used: c.used.length, of: n, dc: c.feas.delta.cost, dd: c.feas.delta.days, cost: c.feas.after.cost, days: c.feas.after.days, ts: Date.now() }, proof)]);
   p.history.push({ ts: Date.now(), kind: 'novelty', name: clone(c.name), unused: c.used.length === 0, of: n, dc: c.feas.delta.cost, dd: c.feas.delta.days, cost: c.feas.after.cost, days: c.feas.after.days, before, after: clone(cfg) });
   rebuildRt(p, false);
   saveProject(p);
-  toast(t('nv_added_toast', { f: tx(c.name), c: omr(c.feas.after.cost) }), 'ok');
+  toast(t('nv_added_toast', { f: esc(tx(c.name)), c: omr(c.feas.after.cost) }), 'ok');
   render();
 };
-ACT['nv-ai'] = async () => {
-  const p = activeP(), st = nvBox();
-  if (!p || !p.discovery || st.busy) return;
-  st.busy = true; render();
-  try {
-    const out = (await askJSON(NV.aiPrompt(p, p.discovery.items, D.TAGS), { tier: 'default' })).value;
-    const features = NV.fromAI(out, capIds());
-    if (!features.length) throw { code: 'empty_result' };
-    p.discovery.ai = { ts: Date.now(), features };
-    saveProject(p);
-    toast(t('nv_ai_done', { n: num(features.length, 0) }), 'ok');
-  } catch (e) {
-    toast(claudeErrText(e && e.code), 'warn');
-  }
-  st.busy = false; render();
-};
+ACT['nv-ai'] = () => { const p = activeP(); if (p && p.discovery) nvRunAI(p, false); };
+ACT['nv-ai-stop'] = () => { const p = activeP(), a = p && nvAI(p.id); if (a && a.ctrl) a.ctrl.abort(); };
 /* report section: features added to make the project different from the found work */
 function noveltyReportHTML(p) {
   if (!p.features || !p.features.length) return '';
-  return `<h3>${t('rp_nv_h')}</h3><p class="rp-meta">${t('rp_nv_p')}</p><table><thead><tr><th>${t('np_fn_name')}</th><th>${t('rp_nv_found')}</th><th>${t('cost')}</th><th>${t('nv_time')}</th></tr></thead><tbody>${p.features.map(f => `<tr><td>${esc(tx(f.name))}${f.source === 'ai' ? ` <span class="rp-meta">(${t('nv_src_ai')})</span>` : ''}</td><td>${f.unused ? t('nv_unused', { n: num(f.of, 0) }) : t('nv_used', { k: num(f.used, 0), n: num(f.of, 0) })}</td><td>${nvDelta(f.dc, 'cost')}</td><td>${nvDelta(f.dd, 'days')}</td></tr>`).join('')}</tbody></table>`;
+  const how = f => f.source !== 'ai' ? '' : `<br><span class="rp-meta">${f.web ? t('rp_nv_web', { x: f.sources && f.sources.length ? listJoin(f.sources.map(s => esc(hostOf(s.url)))) : t('rp_nv_nosrc') }) : t('rp_nv_k')}</span>`;
+  return `<h3>${t('rp_nv_h')}</h3><p class="rp-meta">${t('rp_nv_p')}</p><table><thead><tr><th>${t('np_fn_name')}</th><th>${t('rp_nv_found')}</th><th>${t('cost')}</th><th>${t('nv_time')}</th></tr></thead><tbody>${p.features.map(f => `<tr><td>${esc(tx(f.name))}${how(f)}</td><td>${f.unused ? t('nv_unused', { n: num(f.of, 0) }) : t('nv_used', { k: num(f.used, 0), n: num(f.of, 0) })}</td><td>${nvDelta(f.dc, 'cost')}</td><td>${nvDelta(f.dd, 'days')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 /* ---------------- students' ideas: what students send from their page, and the page itself (server only) ---------------- */
