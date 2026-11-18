@@ -61,7 +61,8 @@ bash setup.sh --key
 - **صفحة الطلاب**: يدخل الطلاب من `https://نطاقك/students`، ولا يرون إلا صفحة واحدة يكتبون فيها عنوان فكرتهم ووصفها ويرسلونها إليك، ثم يتابعون حالتها وردّك. ويرفض الخادم أي طلب آخر من حساباتهم (المشاريع والمحرك والذكاء الاصطناعي والإدارة).
 - تصل الأفكار إلى صفحة «أفكار الطلاب» مع عدّاد للأفكار الجديدة. اختر لكل فكرة قرارًا (قيد المراجعة، أو مقبولة، أو تحتاج تعديلًا، أو غير مقبولة) واكتب ردًّا يراه الطالب، أو اضغط «ابدأ مشروعًا من هذه الفكرة» لتنتقل إلى «مشروع جديد» وفيه وصفها.
 - من الصفحة نفسها تدير صفحة الطلاب: تفتح استقبال الأفكار أو تغلقه، وتكتب رسالة تظهر لهم، وتحدد من ينشئ الحسابات (الطالب بنفسه، أو الطالب بعد موافقتك، أو أنت فقط)، وتعاين الصفحة كما يراها الطلاب. وإلى أن تحفظ هذه الإعدادات أول مرة يُعمل بقيمتي `ALLOW_SIGNUP` و`AUTO_APPROVE_SIGNUPS`.
-- من «الإدارة» ثم «الحسابات» تنشئ حسابات الطلاب، وتعيّن كلمة مرور جديدة لمن نسيها، وتمنح دور «مشرف» لمن يراجع. وإذا أردت أن يستخدم طالب المنصة كاملة فغيّر دوره إلى «طالب: المنصة كاملة».
+- من «الإدارة» ثم «الحسابات» تنشئ حسابات الطلاب، وتعيّن كلمة مرور جديدة لمن نسيها. وإذا أردت أن يستخدم طالب المنصة كاملة فغيّر دوره إلى «طالب: المنصة كاملة».
+- **المشرفون**: من صفحة «المشرفون» تضيف مشرفين يساعدونك في إدارة المنصة والبحث، وتختار لكل مشرف الخدمات التي يستخدمها من 11 صلاحية (الجدول أدناه)، أو باختيار سريع: «مساعد بحث»، «مراجع أفكار»، «مسؤول شؤون الطلاب»، «كل الصلاحيات». يدخل المشرف من رابط المنصة نفسه بالبريد وكلمة المرور اللذين تعطيهما له، فلا يرى في القائمة إلا ما سمحت به، ويرفض الخادم كل ما عداه برمز `no_permission`. ويسري أي تغيير من الطلب التالي للمشرف دون أن يعيد الدخول، ويمكنك إيقاف حسابه أو تعيين كلمة مرور جديدة له في أي وقت. وتبقى لك وحدك إضافة المشرفين وتغيير صلاحياتهم وحسابات المسؤولين.
 - يبقى مشروع كل طالب خاصًا به حتى يضغط «إرسال إلى المشرف». عندها يظهر عندك في «مشاريع الطلاب» مع فحص يجريه الخادم بمحرك FGAR.
 - بعد «الاكتشاف الدولي»، إذا كانت فكرة المشروع موجودة يقترح «مكتشف الميزات الجديدة» ميزات لم يستخدمها أيٌّ من الأعمال التي وُجدت، ويتحقق محرك FGAR من كل ميزة على المشروع نفسه (التكلفة الإضافية والأيام والقطع الجديدة وهل يبقى ضمن الميزانية)، ثم تُضاف بضغطة.
 - وإذا وجد الاكتشاف الدولي الفكرة موجودة، يبدأ Claude تلقائيًا البحث في الويب عن ميزات لا تقدمها المشاريع والمنتجات المشابهة، ويعرض لكل ميزة ما تحقق منه والصفحات التي راجعها، ثم يفحصها محرك FGAR قبل إضافتها بضغطة. ويأتي زر «ابحث عن ميزات أخرى» بميزات جديدة دون تكرار. (يعمل البحث في الويب عند تفعيل `CLAUDE_WEB_SEARCH`.)
@@ -73,8 +74,25 @@ bash setup.sh --key
 |---|---|
 | طالب: يرسل الأفكار فقط (دور كل حساب طالب جديد) | صفحة الطلاب وحدها: كتابة فكرة وإرسالها، ومتابعة حالتها وردّ المشرف، وتغيير كلمة مروره |
 | طالب: المنصة كاملة | مشاريعه الخاصة، والإرسال إلى المشرف، وإرسال الأفكار |
-| مشرف | ما سبق، ومراجعة أفكار الطلاب ومشاريعهم المرسلة |
-| مسؤول | ما سبق، وإدارة صفحة الطلاب والكتالوج المشترك والحسابات |
+| مشرف | الصلاحيات التي تختارها له فقط (انظر الجدول التالي). المشرف الذي لم تُحفظ له صلاحيات بعد يأخذ الصلاحيات الافتراضية: المشاريع، والذكاء الاصطناعي، والكشف الدولي، واستوديو الاستدامة، والاطلاع على الأفكار ومراجعتها، ومشاريع الطلاب المرسلة |
+| مسؤول | كل شيء، وإضافة المشرفين وتحديد صلاحياتهم |
+
+### صلاحيات المشرفين
+| المجموعة | الصلاحية | ما تسمح به |
+|---|---|---|
+| البحث والمشاريع | المشاريع ومحرك FGAR (`projects`) | إنشاء المشاريع وتحليلها وتخطيطها وكتابة تقاريرها |
+| | الذكاء الاصطناعي في المشاريع (`ai`) | استخراج المشروع من وصفه واقتراح قطع حقيقية |
+| | الكشف الدولي والميزات الجديدة (`discover`) | البحث في الويب عن الأعمال المشابهة وعن ميزات لا يستخدمها أحد |
+| | استوديو الاستدامة (`sustain`) | تحويل الأشياء القديمة والنفايات إلى أفكار مشاريع |
+| أفكار الطلاب ومشاريعهم | الاطلاع على أفكار الطلاب (`ideas_view`) | قراءة الأفكار ومعرفة أصحابها |
+| | مراجعة الأفكار والرد عليها (`ideas_review`) | تحديد قرار كل فكرة وكتابة رد يقرؤه الطالب |
+| | حذف الأفكار (`ideas_delete`) | حذف الأفكار نهائيًا |
+| | مشاريع الطلاب المرسلة (`submissions`) | عرض المشاريع المرسلة وفتح نسخ منها للمراجعة |
+| إدارة المنصة | إعدادات صفحة الطلاب (`student_page`) | فتح الصفحة للأفكار أو إغلاقها، ورسالة الطلاب، ومن ينشئ الحسابات |
+| | حسابات الطلاب (`students`) | إضافة حسابات الطلاب والموافقة عليها أو إيقافها وتعيين كلمات مرور جديدة (حسابات الطلاب فقط) |
+| | كتالوج القطع المشترك (`catalog`) | تعديل الكتالوج والفئات المشتركة لكل المستخدمين وتوثيق الأسعار |
+
+بعض الصلاحيات تحتاج غيرها فتُضاف معها تلقائيًا: البحث يحتاج المشاريع، والمراجعة والحذف يحتاجان الاطلاع على الأفكار.
 
 ### النسخ الاحتياطي والتحديث
 - نسخة احتياطية: `docker compose exec db pg_dump -U campusforge campusforge > backup.sql`
@@ -125,6 +143,14 @@ Caddy (HTTPS) forwards to the FastAPI app, which serves the bilingual web client
 
 ### Students' page
 Students sign in at `https://<your-domain>/students`. A new student account can only write a project idea (a title and a description) and send it to you, then follow its status and your reply; the server refuses every other request from such an account. Ideas arrive on the "Students' ideas" page with a counter of new ones. For each idea you choose a decision (under review, accepted, needs changes, not accepted), write a reply the student reads, or start a project from it. The same page controls the students' page: accepting ideas or not, a message shown to students, who creates accounts (students themselves, students after your approval, or only you) and a preview of the page as students see it. Until you first save these settings, `ALLOW_SIGNUP` and `AUTO_APPROVE_SIGNUPS` apply. In Accounts you create student accounts, set a new password for a student who forgot theirs, and open the whole platform to an account by changing its role to "Student: whole platform".
+
+### Supervisors and permissions
+On the Supervisors page you add supervisors who help you run the platform and research, and choose for each one exactly which services they can use, from 11 permissions in three groups, or with a quick choice (research assistant, ideas reviewer, students manager, all permissions):
+- Research and projects: `projects` (projects and the FGAR engine), `ai` (project extraction and real parts), `discover` (global discovery and new features, with web search), `sustain` (the Sustainability Studio).
+- Students' ideas and projects: `ideas_view`, `ideas_review`, `ideas_delete`, `submissions`.
+- Running the platform: `student_page` (the students' page settings), `students` (student accounts only), `catalog` (the shared catalog and categories, for everyone).
+
+Supervisors sign in at the platform's address and see only what they were given; the server refuses everything else with `403 no_permission`, and a change applies to the supervisor's next request. Research needs `projects`, and reviewing or deleting ideas needs `ideas_view`; these are added automatically. Adding supervisors, changing permissions and administrator accounts stay with administrators. A supervisor without a saved choice (for example one made before this version) has the default set: `projects`, `ai`, `discover`, `sustain`, `ideas_view`, `ideas_review`, `submissions`. The `permissions` column is added to an existing database at start-up.
 
 ### Notes
 The web client is a single-page application without a framework, reused from the version that runs inside Claude; it could be migrated to Next.js later. Accounts use email and password with domain restrictions; single sign-on can be added. Reference catalog prices are indicative until verified. Project descriptions are sent to Anthropic only when Claude features are used.

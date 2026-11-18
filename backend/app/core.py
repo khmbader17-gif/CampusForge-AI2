@@ -84,6 +84,16 @@ class Base(DeclarativeBase):
 JSONType = JSON().with_variant(JSONB(), "postgresql")
 
 
+def add_missing_columns(db_engine):
+    """create_all makes new tables but never changes old ones: a database from an earlier version gains the
+    columns added since (users.permissions)."""
+    from sqlalchemy import inspect, text
+    have = {c["name"] for c in inspect(db_engine).get_columns("users")}
+    if "permissions" not in have:
+        with db_engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN permissions " + ("JSONB" if db_engine.dialect.name == "postgresql" else "JSON")))
+
+
 class User(Base):
     __tablename__ = "users"
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -92,6 +102,7 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     role = Column(String(20), nullable=False, default="ideas")        # ideas | student | supervisor | admin
     status = Column(String(20), nullable=False, default="active")     # active | pending | suspended
+    permissions = Column(JSONType, nullable=True)                     # supervisors only: what the administrator lets them use; null = the default set
     institution = Column(String(160), nullable=False, default="")
     country = Column(String(2), nullable=False, default="")
     created_at = Column(DateTime(timezone=True), default=utcnow)
@@ -189,10 +200,51 @@ def token_digest(token: str) -> str:
     return hmac.new(key, token.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-# ---------------------------------------------------------------- document access rules
+# ---------------------------------------------------------------- roles and permissions
 STAFF = ("admin", "supervisor")
 ROLES = ("ideas", "student", "supervisor", "admin")   # "ideas": a student who can only write and send project ideas
+STUDENT_ROLES = ("ideas", "student")
 IDEA_STATUSES = ("new", "review", "accepted", "changes", "declined")
+# Everything a supervisor can be allowed to use. Administrators have all of them; adding supervisors, changing their
+# permissions and administrator accounts stay with administrators.
+PERMISSIONS = ("projects", "ai", "discover", "sustain",                          # research and projects
+               "ideas_view", "ideas_review", "ideas_delete", "submissions",      # students' ideas and projects
+               "student_page", "students", "catalog")                           # running the platform
+PERMISSION_NEEDS = {"ai": ("projects",), "discover": ("projects",), "sustain": ("projects",),
+                    "ideas_review": ("ideas_view",), "ideas_delete": ("ideas_view",)}
+STUDENT_PERMISSIONS = ("projects", "ai", "discover", "sustain")
+# what a supervisor without a saved choice can do: the same as before permissions existed
+SUPERVISOR_DEFAULT = ("projects", "ai", "discover", "sustain", "ideas_view", "ideas_review", "submissions")
+
+
+def clean_permissions(values) -> list:
+    """Known permissions only, in catalogue order, with what each one needs (reviewing ideas needs seeing them)."""
+    want = {v for v in (values or ()) if v in PERMISSIONS}
+    for p in list(want):
+        want.update(PERMISSION_NEEDS.get(p, ()))
+    return [p for p in PERMISSIONS if p in want]
+
+
+def permissions_of(user) -> list:
+    if user.role == "admin":
+        return list(PERMISSIONS)
+    if user.role == "supervisor":
+        return clean_permissions(user.permissions) if isinstance(user.permissions, list) else list(SUPERVISOR_DEFAULT)
+    if user.role == "student":
+        return list(STUDENT_PERMISSIONS)
+    return []
+
+
+def has_perm(user, perm: str) -> bool:
+    return perm in permissions_of(user)
+
+
+def manages_catalog(user) -> bool:
+    """Administrators, and supervisors allowed to, work on the organisation's shared catalog itself."""
+    return user.role == "admin" or (user.role == "supervisor" and has_perm(user, "catalog"))
+
+
+# ---------------------------------------------------------------- document access rules
 SEGMENT = re.compile(r"^[A-Za-z0-9_.~:@+\-]{1,200}$")
 
 
@@ -202,8 +254,8 @@ def valid_path(path: str) -> bool:
 
 
 def org_alias(path: str, user) -> str:
-    """Administrators read and write the shared reference catalog through their own workspace path."""
-    if user.role == "admin":
+    """Administrators and catalog managers read and write the shared reference catalog through their own workspace path."""
+    if manages_catalog(user):
         for name in ("catalog", "categories"):
             if path == "data/users/" + user.id + "/" + name:
                 return "org/" + name
@@ -217,7 +269,7 @@ def can_read(user, path: str) -> bool:
     if parts[0] == "data":
         return len(parts) >= 4 and parts[1] == "users" and parts[2] == user.id
     if parts[0] == "submissions":
-        return len(parts) == 2 and (parts[1] == user.id or user.role in STAFF)
+        return len(parts) == 2 and (parts[1] == user.id or has_perm(user, "submissions"))
     if parts[0] == "org":
         return len(parts) == 2
     return False
@@ -228,9 +280,11 @@ def can_write(user, path: str) -> bool:
         return False
     parts = path.split("/")
     if parts[0] == "data":
+        if len(parts) >= 4 and parts[3].startswith("p_") and not has_perm(user, "projects"):
+            return False   # project documents need the projects permission
         return len(parts) >= 4 and parts[1] == "users" and parts[2] == user.id
     if parts[0] == "submissions":
         return len(parts) == 2 and parts[1] == user.id
     if parts[0] == "org":
-        return len(parts) == 2 and user.role == "admin"
+        return len(parts) == 2 and (user.role == "admin" or (parts[1] in ("catalog", "categories") and manages_catalog(user)))
     return False

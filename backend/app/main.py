@@ -20,9 +20,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from . import ai
-from .core import (IDEA_STATUSES, ROLES, SEED, STAFF, AIRequest, AuditLog, Base, Document, Idea, SessionLocal, SessionToken, User,
-                   can_read, can_write, engine, hash_password, new_token, org_alias, settings, token_digest, utcnow, valid_path,
-                   verify_password)
+from .core import (IDEA_STATUSES, PERMISSIONS, ROLES, SEED, STUDENT_ROLES, AIRequest, AuditLog, Base, Document, Idea, SessionLocal,
+                   SessionToken, User, add_missing_columns, can_read, can_write, clean_permissions, engine, has_perm, hash_password,
+                   manages_catalog, new_token, org_alias, permissions_of, settings, token_digest, utcnow, valid_path, verify_password)
 from .fgar.engine import (VERSION, Context, analyze, analyze_project, build_graph, clone_analysis, compare_states, gap_report,
                           parse_project_text, propagate, reconfigure, validate)
 from .fgar.salvage import merge_catalog
@@ -80,6 +80,7 @@ def upgrade_documents(db):
 
 def init_database():
     Base.metadata.create_all(engine)
+    add_missing_columns(engine)
     with SessionLocal() as db:
         if settings.admin_email and settings.admin_password:
             u = db.scalar(select(User).where(User.email == settings.admin_email))
@@ -144,23 +145,40 @@ def current_user(request: Request, db=Depends(get_db)) -> User:
     return u
 
 
-def require_admin(user=Depends(current_user)):
-    if user.role != "admin":
-        fail(403, "forbidden")
-    return user
-
-
-def require_staff(user=Depends(current_user)):
-    if user.role not in STAFF:
-        fail(403, "forbidden")
-    return user
-
-
 def platform_user(user=Depends(current_user)):
     """Every signed-in account except students limited to the students' page: they can only write and send ideas."""
     if user.role == "ideas":
         fail(403, "ideas_only")
     return user
+
+
+def require_perm(perm):
+    """An account allowed to use one part of the platform: administrators always, supervisors when an administrator
+    gave them the permission, full-platform students for their own projects, research and Claude features."""
+    def dependency(user=Depends(current_user)):
+        if not has_perm(user, perm):
+            fail(403, "no_permission")
+        return user
+    return dependency
+
+
+def project_user(user=Depends(platform_user)):
+    if not has_perm(user, "projects"):
+        fail(403, "no_permission")
+    return user
+
+
+def account_manager(user=Depends(current_user)):
+    """Administrators manage every account; supervisors allowed to manage students manage student accounts only."""
+    if user.role != "admin" and not (user.role == "supervisor" and has_perm(user, "students")):
+        fail(403, "no_permission")
+    return user
+
+
+def check_target(manager, target):
+    """A supervisor's changes reach student accounts only, never staff accounts (their own included)."""
+    if manager.role != "admin" and target.role not in STUDENT_ROLES:
+        fail(403, "no_permission")
 
 
 # ---------------------------------------------------------------- the students' page, as the administrator sets it
@@ -185,7 +203,8 @@ def student_page(db) -> dict:
 
 
 def public_user(u: User, full=False):
-    d = {"id": u.id, "email": u.email, "name": u.name, "role": u.role, "status": u.status, "institution": u.institution or "", "country": u.country or ""}
+    d = {"id": u.id, "email": u.email, "name": u.name, "role": u.role, "status": u.status, "institution": u.institution or "", "country": u.country or "",
+         "permissions": permissions_of(u)}
     if full:
         d["createdAt"] = u.created_at.isoformat() if u.created_at else None
         d["lastLogin"] = u.last_login.isoformat() if u.last_login else None
@@ -328,39 +347,59 @@ def me(user=Depends(current_user)):
 @app.get("/api/users/profiles")
 def profiles(ids: str = "", user=Depends(platform_user), db=Depends(get_db)):
     wanted = [i for i in ids.split(",") if i][:200]
-    if user.role not in STAFF:
+    if not has_perm(user, "submissions"):
         wanted = [i for i in wanted if i == user.id]
     rows = db.scalars(select(User).where(User.id.in_(wanted))).all() if wanted else []
     return {"profiles": {u.id: {"id": u.id, "name": u.name} for u in rows}}
 
 
 @app.get("/api/admin/users")
-def list_users(admin=Depends(require_admin), db=Depends(get_db)):
-    return {"users": [public_user(u, full=True) for u in db.scalars(select(User).order_by(User.created_at)).all()]}
+def list_users(manager=Depends(account_manager), db=Depends(get_db)):
+    q = select(User).order_by(User.created_at)
+    if manager.role != "admin":
+        q = q.where(User.role.in_(STUDENT_ROLES))
+    return {"users": [public_user(u, full=True) for u in db.scalars(q).all()]}
+
+
+def checked_permissions(values):
+    if any(v not in PERMISSIONS for v in values):
+        fail(400, "bad_permission")
+    return clean_permissions(values)
 
 
 class UserPatch(BaseModel):
     role: str | None = None
     status: str | None = None
     name: str | None = Field(default=None, max_length=120)
+    permissions: list[str] | None = Field(default=None, max_length=40)
 
 
 @app.patch("/api/admin/users/{uid}")
-def patch_user(uid: str, body: UserPatch, admin=Depends(require_admin), db=Depends(get_db)):
+def patch_user(uid: str, body: UserPatch, manager=Depends(account_manager), db=Depends(get_db)):
     u = db.get(User, uid)
     if not u:
         fail(404, "not_found")
+    check_target(manager, u)
     if body.role and body.role not in ROLES:
         fail(400, "bad_role")
     if body.status and body.status not in ("active", "pending", "suspended"):
         fail(400, "bad_status")
+    if manager.role != "admin" and ((body.role and body.role not in STUDENT_ROLES) or body.permissions is not None):
+        fail(403, "no_permission")   # only administrators make supervisors and administrators, or change permissions
+    role = body.role or u.role
+    if body.permissions is not None and role != "supervisor":
+        fail(400, "not_supervisor")
+    perms = checked_permissions(body.permissions) if body.permissions is not None else None
     demoting = (body.role and body.role != "admin") or (body.status and body.status != "active")
     if u.role == "admin" and demoting:
         admins = db.scalar(select(func.count()).select_from(User).where(User.role == "admin", User.status == "active")) or 0
         if admins <= 1:
             fail(400, "last_admin")
-    if body.role:
+    if body.role and body.role != u.role:
         u.role = body.role
+        u.permissions = None   # a new supervisor starts with the default permissions until they are chosen
+    if perms is not None:
+        u.permissions = perms
     if body.status:
         u.status = body.status
         if body.status != "active":
@@ -369,7 +408,7 @@ def patch_user(uid: str, body: UserPatch, admin=Depends(require_admin), db=Depen
     if body.name:
         u.name = body.name.strip()
     db.commit()
-    audit(db, admin.id, "user_update", {"user": uid, "role": body.role, "status": body.status})
+    audit(db, manager.id, "user_update", {"user": uid, "role": body.role, "status": body.status, "permissions": perms})
     return public_user(u, full=True)
 
 
@@ -378,21 +417,27 @@ class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=8, max_length=200)
     role: str = "ideas"
+    permissions: list[str] | None = Field(default=None, max_length=40)
 
 
 @app.post("/api/admin/users")
-def create_user(body: UserCreate, admin=Depends(require_admin), db=Depends(get_db)):
+def create_user(body: UserCreate, manager=Depends(account_manager), db=Depends(get_db)):
     email = body.email.strip().lower()
     if not EMAIL_RE.match(email):
         fail(400, "bad_email")
     if body.role not in ROLES:
         fail(400, "bad_role")
+    if manager.role != "admin" and (body.role not in STUDENT_ROLES or body.permissions is not None):
+        fail(403, "no_permission")
+    if body.permissions is not None and body.role != "supervisor":
+        fail(400, "not_supervisor")
+    perms = checked_permissions(body.permissions) if body.permissions is not None else None
     if db.scalar(select(User).where(User.email == email)):
         fail(409, "email_taken")
-    u = User(email=email, name=body.name.strip(), password_hash=hash_password(body.password), role=body.role, status="active")
+    u = User(email=email, name=body.name.strip(), password_hash=hash_password(body.password), role=body.role, status="active", permissions=perms)
     db.add(u)
     db.commit()
-    audit(db, admin.id, "user_create", {"user": u.id, "role": body.role})
+    audit(db, manager.id, "user_create", {"user": u.id, "role": body.role, "permissions": perms})
     return public_user(u, full=True)
 
 
@@ -401,17 +446,18 @@ class PasswordReset(BaseModel):
 
 
 @app.post("/api/admin/users/{uid}/password")
-def reset_password(uid: str, body: PasswordReset, admin=Depends(require_admin), db=Depends(get_db)):
-    """Sets a new temporary password, for a student who forgot theirs; the account's other sessions end."""
+def reset_password(uid: str, body: PasswordReset, manager=Depends(account_manager), db=Depends(get_db)):
+    """Sets a new temporary password, for someone who forgot theirs; the account's other sessions end."""
     u = db.get(User, uid)
     if not u:
         fail(404, "not_found")
+    check_target(manager, u)
     u.password_hash = hash_password(body.password)
-    if u.id != admin.id:
+    if u.id != manager.id:
         for s in db.scalars(select(SessionToken).where(SessionToken.user_id == u.id)).all():
             db.delete(s)
     db.commit()
-    audit(db, admin.id, "password_reset", {"user": uid})
+    audit(db, manager.id, "password_reset", {"user": uid})
     return {"ok": True}
 
 
@@ -467,7 +513,7 @@ def send_idea(body: IdeaIn, user=Depends(current_user), db=Depends(get_db)):
 
 
 @app.get("/api/admin/ideas")
-def all_ideas(staff=Depends(require_staff), db=Depends(get_db)):
+def all_ideas(staff=Depends(require_perm("ideas_view")), db=Depends(get_db)):
     rows = db.scalars(select(Idea).order_by(Idea.created_ts.desc())).all()
     ids = {i.author_id for i in rows}
     authors = {u.id: u for u in db.scalars(select(User).where(User.id.in_(ids))).all()} if ids else {}
@@ -480,7 +526,7 @@ class IdeaReview(BaseModel):
 
 
 @app.patch("/api/admin/ideas/{iid}")
-def review_idea(iid: str, body: IdeaReview, staff=Depends(require_staff), db=Depends(get_db)):
+def review_idea(iid: str, body: IdeaReview, staff=Depends(require_perm("ideas_review")), db=Depends(get_db)):
     i = db.get(Idea, iid)
     if not i:
         fail(404, "not_found")
@@ -497,7 +543,7 @@ def review_idea(iid: str, body: IdeaReview, staff=Depends(require_staff), db=Dep
 
 
 @app.delete("/api/admin/ideas/{iid}")
-def delete_idea(iid: str, admin=Depends(require_admin), db=Depends(get_db)):
+def delete_idea(iid: str, admin=Depends(require_perm("ideas_delete")), db=Depends(get_db)):
     i = db.get(Idea, iid)
     if i:
         db.delete(i)
@@ -513,7 +559,7 @@ class PageIn(BaseModel):
 
 
 @app.put("/api/admin/student-page")
-def save_student_page(body: PageIn, admin=Depends(require_admin), db=Depends(get_db)):
+def save_student_page(body: PageIn, admin=Depends(require_perm("student_page")), db=Depends(get_db)):
     if body.signup not in SIGNUP_POLICIES:
         fail(400, "bad_signup")
     data = {"open": bool(body.open), "message": clean_text(body.message).strip(), "signup": body.signup}
@@ -537,7 +583,7 @@ def _current_items(data):
 
 
 def effective_catalog(db, user):
-    if user.role != "admin":
+    if not manages_catalog(user):
         row = db.get(Document, "data/users/" + user.id + "/catalog")
         if row and isinstance((row.data or {}).get("items"), list):
             return _current_items(row.data)
@@ -567,7 +613,7 @@ def store_list(collection: str, user=Depends(platform_user), db=Depends(get_db))
         docs = {r.doc_id: r.data for r in db.scalars(select(Document).where(Document.collection == collection)).all()}
         org = {r.doc_id: r.data for r in db.scalars(select(Document).where(Document.collection == "org")).all()}
         for name in ("catalog", "categories"):
-            if user.role == "admin" or name not in docs:
+            if manages_catalog(user) or name not in docs:
                 if name in org:
                     docs[name] = org[name]
                 else:
@@ -575,7 +621,7 @@ def store_list(collection: str, user=Depends(platform_user), db=Depends(get_db))
         return {"docs": [{"id": k, "data": v} for k, v in docs.items()]}
     if collection == "submissions":
         q = select(Document).where(Document.collection == "submissions")
-        if user.role not in STAFF:
+        if not has_perm(user, "submissions"):
             q = q.where(Document.doc_id == user.id)
         return {"docs": [{"id": r.doc_id, "data": r.data} for r in db.scalars(q).all()]}
     fail(403, "forbidden")
@@ -664,7 +710,7 @@ def _clean(item):
 
 
 @app.post("/api/engine/validate")
-def engine_validate(body: EngineIn, user=Depends(platform_user), db=Depends(get_db)):
+def engine_validate(body: EngineIn, user=Depends(project_user), db=Depends(get_db)):
     def run():
         p, st = body.project, body.project.get("current") or {}
         ctx = Context(merge_catalog(effective_catalog(db, user), p), overrides=st.get("overrides"), owned=p.get("owned"))
@@ -673,7 +719,7 @@ def engine_validate(body: EngineIn, user=Depends(platform_user), db=Depends(get_
 
 
 @app.post("/api/engine/analyze")
-def engine_analyze(body: EngineIn, user=Depends(platform_user), db=Depends(get_db)):
+def engine_analyze(body: EngineIn, user=Depends(project_user), db=Depends(get_db)):
     def run():
         _ctx, g, A = analyze_project(body.project, merge_catalog(effective_catalog(db, user), body.project))
         rep = gap_report(body.project, g, A)
@@ -683,7 +729,7 @@ def engine_analyze(body: EngineIn, user=Depends(platform_user), db=Depends(get_d
 
 
 @app.post("/api/engine/event")
-def engine_event(body: EngineIn, user=Depends(platform_user), db=Depends(get_db)):
+def engine_event(body: EngineIn, user=Depends(project_user), db=Depends(get_db)):
     def run():
         p = body.project
         ctx, g, A = analyze_project(p, merge_catalog(effective_catalog(db, user), p))
@@ -699,7 +745,7 @@ def engine_event(body: EngineIn, user=Depends(platform_user), db=Depends(get_db)
 
 
 @app.post("/api/engine/reconfigure")
-def engine_reconfigure(body: EngineIn, user=Depends(platform_user), db=Depends(get_db)):
+def engine_reconfigure(body: EngineIn, user=Depends(project_user), db=Depends(get_db)):
     def run():
         p = body.project
         ctx, _g, A = analyze_project(p, merge_catalog(effective_catalog(db, user), p))
@@ -716,7 +762,7 @@ class ParseIn(BaseModel):
 
 
 @app.post("/api/engine/parse")
-def engine_parse(body: ParseIn, user=Depends(platform_user)):
+def engine_parse(body: ParseIn, user=Depends(project_user)):
     return parse_project_text(body.text, SEED["LEXICON"])
 
 
@@ -733,15 +779,21 @@ class AIIn(BaseModel):
     images: list[ImageIn] = Field(default_factory=list, max_length=6)
 
 
+# which permission each Claude service needs: research with web search, the Sustainability Studio, help inside projects
+AI_PERMISSION = {"discovery": "discover", "novelty": "discover", "sustain": "sustain", "inspire": "sustain", "parts": "ai", "extract": "ai", "generic": "ai"}
+
+
 @app.post("/api/ai/json")
 def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
     if not ai.available():
         fail(503, "sampling_disabled")
+    purpose = body.purpose if body.purpose in AI_PERMISSION else "generic"
+    if not has_perm(user, AI_PERMISSION[purpose]):
+        fail(403, "no_permission")
     since = int(time.time()) - 86400
     used = db.scalar(select(func.count()).select_from(AIRequest).where(AIRequest.user_id == user.id, AIRequest.at_ts >= since)) or 0
     if settings.ai_daily_limit and used >= settings.ai_daily_limit:
         fail(429, "rate_limited")
-    purpose = body.purpose if body.purpose in ("discovery", "parts", "extract", "sustain", "inspire", "novelty", "generic") else "generic"
     for im in body.images:
         try:
             raw = base64.b64decode(im.data, validate=True)

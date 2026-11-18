@@ -4,7 +4,7 @@ Tables are created automatically when the server starts.
 
 | Table | Columns | Notes |
 |---|---|---|
-| `users` | `id` (uuid), `email` (unique), `name`, `password_hash` (scrypt), `role` (`ideas`: a student who only sends ideas, `student`: the whole platform, `supervisor`, `admin`), `status` (`active`, `pending`, `suspended`), `institution`, `country`, `created_at`, `last_login` | |
+| `users` | `id` (uuid), `email` (unique), `name`, `password_hash` (scrypt), `role` (`ideas`: a student who only sends ideas, `student`: the whole platform, `supervisor`, `admin`), `status` (`active`, `pending`, `suspended`), `institution`, `country`, `permissions` (JSONB list, supervisors only; null means the default set), `created_at`, `last_login` | A database from an earlier version gains `permissions` at start-up |
 | `sessions` | `token_hash` (HMAC-SHA256 of the cookie token), `user_id`, `created_ts`, `expires_ts` | The raw token is never stored |
 | `documents` | `path` (primary key), `collection`, `doc_id`, `owner_id`, `data` (JSONB), `version`, `updated_at` | Projects, preferences, catalogs and submissions |
 | `ideas` | `id` (uuid), `author_id`, `title`, `description`, `status` (`new`, `review`, `accepted`, `changes`, `declined`), `reply`, `created_ts`, `reviewed_ts`, `reviewed_by` | Ideas students send from the students' page, and the review |
