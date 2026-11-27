@@ -262,7 +262,9 @@ class RegisterIn(BaseModel):
 
 @app.post("/api/auth/register")
 def register(body: RegisterIn, request: Request, response: Response, db=Depends(get_db)):
-    throttle("register:" + client_ip(request), limit=20)
+    # a whole venue or campus often reaches the server from one public address (a fair's Wi-Fi, a university network),
+    # so the limit per address is generous; each account keeps its own, stricter limit at sign-in
+    throttle("register:" + client_ip(request), limit=60)
     signup = student_page(db)["signup"]
     if signup == "closed":
         fail(403, "signup_closed")
@@ -298,7 +300,7 @@ class LoginIn(BaseModel):
 def login(body: LoginIn, request: Request, response: Response, db=Depends(get_db)):
     email = body.email.strip().lower()
     throttle("login:" + email)
-    throttle("ip:" + client_ip(request), limit=40)
+    throttle("ip:" + client_ip(request), limit=120)
     u = db.scalar(select(User).where(User.email == email))
     if not u or not verify_password(body.password, u.password_hash):
         fail(401, "bad_credentials")

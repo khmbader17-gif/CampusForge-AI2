@@ -155,3 +155,28 @@ def test_students_address_serves_the_client():
     with TestClient(app) as c:
         r = c.get("/students")
         assert r.status_code == 200 and "CampusForge AI" in r.text and r.headers["cache-control"] == "no-cache"
+
+
+def test_a_fair_on_one_network():
+    """Judges at a fair sign up on their own phones over the venue's Wi-Fi, so the server sees one address for all of them:
+    thirty of them sign up and send an idea, and every idea reaches the administrator; the limit per address still exists."""
+    from app.main import _attempts
+    reset_page()
+    _attempts.clear()
+    try:
+        with TestClient(app) as admin:
+            as_admin(admin)
+            _attempts.clear()   # the administrator's own sign-in above does not count towards the judges
+            for n in range(30):
+                with TestClient(app) as judge:
+                    new_student(judge, "judge%d@fair.example" % n, "Judge %d" % n)
+                    r = judge.post("/api/ideas", json={"title": "Idea of judge %d" % n, "description": IDEA["description"]}, headers=H)
+                    assert r.status_code == 200, r.text
+            titles = {i["title"] for i in admin.get("/api/admin/ideas", headers=H).json()["ideas"]}
+            assert all("Idea of judge %d" % n in titles for n in range(30))
+            with TestClient(app) as late:
+                codes = [late.post("/api/auth/register", json={"email": "late%d@fair.example" % n, "password": "judge pass 9", "name": "Late"}, headers=H).status_code
+                         for n in range(31)]
+            assert codes[:30] == [200] * 30 and codes[30] == 429, codes
+    finally:
+        _attempts.clear()

@@ -739,6 +739,13 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .id-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);min-width:0}
 .id-card[data-status="new"]{border-inline-start:4px solid var(--cyan)}
 .id-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.id-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:none}
+.id-card.id-fresh{border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyan-bg);animation:id-fresh 1.4s ease-out 1}
+@keyframes id-fresh{from{transform:translateY(-6px);opacity:.25}to{transform:none;opacity:1}}
+.id-live{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--text);padding:0 6px}
+.id-live-dot{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:id-live 2s ease-out infinite}
+@keyframes id-live{from{box-shadow:0 0 0 0 rgba(14,138,95,.45)}to{box-shadow:0 0 0 7px rgba(14,138,95,0)}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .id-h{min-width:0}
 .id-card h3{margin:0;font-size:16.5px;overflow-wrap:anywhere}
 .id-who{margin:4px 0 0;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
@@ -985,6 +992,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         mine: 'Ideas you have sent', none: 'You have not sent an idea yet.', sentAt: 'Sent {d}', reply: 'Supervisor’s reply', showDesc: 'Show the description', refresh: 'Refresh',
         status: { new: 'Waiting for review', review: 'Under review', accepted: 'Accepted', changes: 'Needs changes', declined: 'Not accepted' },
         changesHint: 'Send an improved version as a new idea.', loadErr: 'Your page could not be loaded.', retry: 'Try again',
+        reviewed: 'Your supervisor reviewed “{t}”.',
         pw: 'Change password', pwCur: 'Current password', pwNew: 'New password (at least 8 characters)', save: 'Save', cancel: 'Cancel', close: 'Close', pwDone: 'Password changed.',
         pwBad: 'The current password is not correct.', signOut: 'Sign out', back: 'Back to the platform',
         preview: 'Preview: this is the page your students see. Sending is turned off in the preview.',
@@ -1010,6 +1018,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         mine: 'أفكارك المرسلة', none: 'لم ترسل أي فكرة بعد.', sentAt: 'أُرسلت في {d}', reply: 'رد المشرف', showDesc: 'عرض الوصف', refresh: 'تحديث',
         status: { new: 'بانتظار المراجعة', review: 'قيد المراجعة', accepted: 'مقبولة', changes: 'تحتاج تعديلًا', declined: 'غير مقبولة' },
         changesHint: 'أرسل نسخة محسّنة منها كفكرة جديدة.', loadErr: 'تعذّر تحميل صفحتك.', retry: 'حاول مجددًا',
+        reviewed: 'راجع المشرف فكرتك «{t}».',
         pw: 'تغيير كلمة المرور', pwCur: 'كلمة المرور الحالية', pwNew: 'كلمة المرور الجديدة (8 أحرف على الأقل)', save: 'حفظ', cancel: 'إلغاء', close: 'إغلاق', pwDone: 'تم تغيير كلمة المرور.',
         pwBad: 'كلمة المرور الحالية غير صحيحة.', signOut: 'تسجيل الخروج', back: 'العودة إلى المنصة',
         preview: 'معاينة: هذه هي الصفحة التي يراها طلابك، والإرسال معطّل في المعاينة.',
@@ -1117,7 +1126,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
   }
   function ideaHTML(it, L) {
     const S = TXT[L].st, st = S.status[it.status] ? it.status : 'new';
-    return `<article class="st-idea" data-status="${st}"><header><h3><bdi>${esc(it.title)}</bdi></h3><span class="chip ${TONE[st]}">${S.status[st]}</span></header>
+    return `<article class="st-idea" data-id="${esc(it.id)}" data-status="${st}"><header><h3><bdi>${esc(it.title)}</bdi></h3><span class="chip ${TONE[st]}">${S.status[st]}</span></header>
       <p class="st-date">${esc(S.sentAt.replace('{d}', fdate(it.createdAt, L)))}</p>
       ${it.reply ? `<div class="st-reply"><b>${S.reply}</b><p dir="auto">${esc(it.reply)}</p></div>` : ''}
       ${st === 'changes' ? `<p class="st-hint">${S.changesHint}</p>` : ''}
@@ -1153,9 +1162,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
             <p class="form-err" id="st-err" role="alert"></p>
             <div><button class="btn primary lg" type="submit" ${off ? 'disabled' : ''}>${ic('send')}<span>${S.send}</span></button></div>
           </form></section>
-        <section class="panel"><div class="st-list-head"><h2>${S.mine}${ST.ideas.length ? ` <span class="chip">${nfmt(ST.ideas.length, L)}</span>` : ''}</h2>
-          <button class="btn small ghost" type="button" data-st="refresh">${ic('reset')}<span>${S.refresh}</span></button></div>
-          ${ST.ideas.length ? `<div class="st-list">${ST.ideas.map(it => ideaHTML(it, L)).join('')}</div>` : `<p class="hint">${S.none}</p>`}</section>
+        <section class="panel" id="st-mine">${mineHTML(L)}</section>
       </main></div>`;
     const form = document.getElementById('st-form'), cnt = document.getElementById('st-count'), errEl = document.getElementById('st-err');
     form.title.addEventListener('input', () => { ST.draft.title = form.title.value; writeDraft(); });
@@ -1185,6 +1192,47 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         btn.disabled = false; btn.lastElementChild.textContent = S.send;
       }
     });
+    stSchedule();
+  }
+  function mineHTML(L) {
+    const S = TXT[L].st;
+    return `<div class="st-list-head"><h2>${S.mine}${ST.ideas.length ? ` <span class="chip">${nfmt(ST.ideas.length, L)}</span>` : ''}</h2>
+          <button class="btn small ghost" type="button" data-st="refresh">${ic('reset')}<span>${S.refresh}</span></button></div>
+          ${ST.ideas.length ? `<div class="st-list">${ST.ideas.map(it => ideaHTML(it, L)).join('')}</div>` : `<p class="hint">${S.none}</p>`}`;
+  }
+  /* only the list of sent ideas is redrawn, so the form and what the student is writing stay as they are; descriptions
+     the student opened stay open */
+  function renderMine() {
+    const el = document.getElementById('st-mine');
+    if (!el) return;
+    const open = Array.from(el.querySelectorAll('.st-idea details[open]')).map(d => d.closest('.st-idea').dataset.id);
+    el.innerHTML = mineHTML(curLang());
+    el.querySelectorAll('.st-idea').forEach(a => { if (open.indexOf(a.dataset.id) >= 0) { const d = a.querySelector('details'); if (d) d.open = true; } });
+  }
+  /* Live: while the page is in view the student's ideas refresh by themselves every 20 seconds, and at once when it comes
+     back into view, so a decision or a reply from the supervisor appears without reloading */
+  let stTimer = 0;
+  const stSig = list => (list || []).map(i => [i.id, i.status, i.reviewedAt || '', i.reply || ''].join('\u0001')).join('\u0002');
+  function stSchedule(ms) {
+    clearTimeout(stTimer);
+    if (stMode() !== 'student' || !document.getElementById('st-mine') || document.hidden) return;
+    stTimer = setTimeout(stPoll, ms != null ? ms : (window.CF_STUDENT_POLL_MS || 20000));
+  }
+  async function stPoll() {
+    if (document.hidden || !document.getElementById('st-mine')) return;
+    let mine = null;
+    try { mine = await H().api('GET', '/api/ideas/mine'); }
+    catch (e) { if (e.status === 401) { H().reload(); return; } /* out of reach for a moment: the next round tries again */ }
+    if (mine && document.getElementById('st-mine')) {
+      const list = mine.ideas || [];
+      if (stSig(list) !== stSig(ST.ideas)) {
+        const old = {}, S = TXT[curLang()].st;
+        ST.ideas.forEach(i => { old[i.id] = i; });
+        list.forEach(i => { const o = old[i.id]; if (o && (o.status !== i.status || (o.reply || '') !== (i.reply || ''))) toast(S.reviewed.replace('{t}', i.title), 'ok'); });
+        ST.ideas = list; renderMine();
+      }
+    }
+    stSchedule();
   }
   function openPassword() {
     const L = curLang(), S = TXT[L].st, m = document.getElementById('modal');
@@ -1220,6 +1268,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
       else if (a === 'pw-close') closePassword();
       else if (a === 'refresh') { ST.flash = ''; showStudent(); }
     });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) stSchedule(0); else clearTimeout(stTimer); });
   }
   PT.renderAuth = renderAuth;
   PT.showStudent = showStudent;
@@ -6623,6 +6672,8 @@ function heroPlay() {
   later(tEnd + 150, () => { cap.innerHTML = t('hero_cap2', { ev: num(res.evaluated, 0), total: num(res.total, 0) }); });
   later(tEnd + 2600, finalDraw);
 }
+/* the shared server this public copy sends people to, set when the copy is built (build.py, server_url.txt); none: nothing changes */
+function serverUrl() { const u = typeof window.CF_SERVER_URL === 'string' ? window.CF_SERVER_URL.trim().replace(/\/+$/, '') : ''; return /^https?:\/\/[^\s"'<>]+$/.test(u) ? u : ''; }
 function landingHTML() {
   const steps = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
   return `<div class="landing">
@@ -6631,14 +6682,15 @@ function landingHTML() {
     <span class="grow"></span>
     ${langSeg()}
     <button class="icon-btn" data-act="theme" aria-label="${t('theme_toggle')}" title="${t('theme_toggle')}">${icon(isDark() ? 'sun' : 'moon')}</button>
-    ${demoMode() && isOwner() ? `<span class="lp-demo"><a class="btn ghost small" href="#students">${t('lp_students')}</a><a class="btn ghost small" href="#supervisor">${t('lp_staff')}</a></span>` : ''}
+    ${serverUrl() ? `<span class="lp-demo"><a class="btn ghost small" href="${esc(serverUrl())}/students">${t('lp_students_live')}</a><a class="btn ghost small" href="${esc(serverUrl())}/">${t('lp_staff_live')}</a></span>`
+      : demoMode() && isOwner() ? `<span class="lp-demo"><a class="btn ghost small" href="#students">${t('lp_students')}</a><a class="btn ghost small" href="#supervisor">${t('lp_staff')}</a></span>` : ''}
     <a class="btn ghost small" href="#dashboard">${t('open_app')}</a>
   </header>
   <section class="hero">
     <div class="hero-copy">
       <h1>${t('hero_h1')}</h1>
       <p class="hero-sub">${t('hero_sub')}</p>
-      <div class="hero-cta"><a class="btn primary lg" href="#new">${t('cta_start')}</a><button class="btn ghost lg" data-act="load-examples" data-go="graph">${t('cta_sample')}</button></div>
+      <div class="hero-cta"><a class="btn primary lg" href="#new">${t('cta_start')}</a><button class="btn ghost lg" data-act="load-examples" data-go="graph">${t('cta_sample')}</button>${serverUrl() ? `<a class="btn ghost lg lp-send" href="${esc(serverUrl())}/students">${icon('send')}<span>${t('cta_send_idea')}</span></a>` : ''}</div>
       <p class="hero-note">${t('hero_note')}</p>
     </div>
     <figure class="hero-demo">
@@ -10518,7 +10570,13 @@ Object.assign(L.S, {
   id_demo_made_note: ['Anyone on this device can use these details: they are for the demonstration only.', 'يستطيع أي شخص على هذا الجهاز استخدام هذه البيانات، فهي للتجربة فقط.'],
   id_demo_reset_p: ['All test student accounts, their ideas and the page settings will be deleted from this browser.', 'ستُحذف من هذا المتصفح كل حسابات الطلاب التجريبية وأفكارهم وإعدادات الصفحة.'],
   id_demo_cleared: ['Demo data cleared.', 'مُسحت البيانات التجريبية.'], lp_students: ['Student sign-in (demo)', 'دخول الطلاب (تجريبي)'],
-  id_sup_note: ['The administrator manages the settings of the students’ page.', 'يدير المسؤول إعدادات صفحة الطلاب.']
+  id_sup_note: ['The administrator manages the settings of the students’ page.', 'يدير المسؤول إعدادات صفحة الطلاب.'],
+  id_live: ['Live', 'مباشر'], id_live_t: ['New ideas appear here by themselves within seconds, from any device.', 'تظهر الأفكار الجديدة هنا تلقائيًا خلال ثوانٍ، من أي جهاز أُرسلت.'],
+  id_live_one: ['New idea from {name}: {title}', 'فكرة جديدة من {name}: {title}'], id_live_many: ['New ideas arrived: {n}', 'أفكار جديدة وصلت: {n}'],
+  id_just: ['Just arrived', 'وصلت للتو'],
+  /* the public copy linked to the shared server */
+  lp_students_live: ['Students’ page', 'صفحة الطلاب'], lp_staff_live: ['Supervisor sign-in', 'دخول المشرفين'],
+  cta_send_idea: ['Send your idea to the supervisor', 'أرسل فكرتك إلى المشرف']
 });
 ICONS.inbox = 'M4 13h4.5l1.5 3h4l1.5-3H20M4 13l2.2-8h11.6L20 13v6H4z';
 ICONS.copy = 'M9 9h11v11H9zM5 15H4V4h11v1';
@@ -10542,14 +10600,53 @@ async function loadIdeas() {
     const r = await portalApi()('GET', '/api/admin/ideas');
     s.list = r.ideas || []; s.page = r.page || null; s.error = false;
   } catch (e) { s.error = true; }
-  s.loading = false;
+  s.loading = false; s.stale = false;
   if (S.route === 'ideas') render();
-  else {
-    /* elsewhere only the counter on the rail changes, so nothing the person is typing is redrawn */
-    const a = $('.rail a[href="#ideas"]');
-    if (a) { const old = a.querySelector('.nav-badge'); if (old) old.remove(); a.insertAdjacentHTML('beforeend', navBadge('ideas')); }
-  }
+  else ideasBadge();
+  scheduleIdeas();
 }
+/* elsewhere only the counter on the rail changes, so nothing the person is typing is redrawn */
+function ideasBadge() {
+  const a = $('.rail a[href="#ideas"]');
+  if (a) { const old = a.querySelector('.nav-badge'); if (old) old.remove(); a.insertAdjacentHTML('beforeend', navBadge('ideas')); }
+}
+/* Live, on the server: while the platform is open the list refreshes by itself, every 15 seconds when this tab is in view
+   and every 4 minutes when it is not, which also keeps a free server from going to sleep through a fair. New ideas are
+   announced and marked; the page is never redrawn while someone is typing in it, only once they stop. */
+const IDEAS_LIVE = { visible: 15000, hidden: 240000, fresh: 120000 };
+let ideasTimer = 0;
+const ideasLive = () => ideasStaff() && !demoMode();
+const ideasSig = list => (list || []).map(i => [i.id, i.status, i.reviewedAt || '', (i.reply || '').length].join(':')).join('|');
+const typingHere = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest('#main'); };
+function scheduleIdeas(ms) {
+  clearTimeout(ideasTimer);
+  if (!ideasLive()) return;
+  ideasTimer = setTimeout(pollIdeas, ms != null ? ms : document.hidden ? IDEAS_LIVE.hidden : (window.CF_IDEAS_POLL_MS || IDEAS_LIVE.visible));
+}
+async function pollIdeas() {
+  const s = ideasState();
+  if (!ideasLive()) return;
+  if (s.loading) { scheduleIdeas(); return; }
+  s.loading = true;
+  let r = null;
+  try { r = await portalApi()('GET', '/api/admin/ideas'); } catch (e) { /* the server is out of reach for a moment: the next round tries again */ }
+  s.loading = false;
+  if (r) {
+    const list = r.ideas || [], before = s.list;
+    if (ideasSig(list) !== ideasSig(before) || JSON.stringify(r.page || null) !== JSON.stringify(s.page || null)) {
+      const known = new Set((before || []).map(i => i.id)), now = Date.now(), fresh = before ? list.filter(i => !known.has(i.id)) : [];
+      s.fresh = s.fresh || {};
+      fresh.forEach(i => { s.fresh[i.id] = now; });
+      s.list = list; s.page = r.page || s.page; s.error = false; s.stale = true;
+      if (fresh.length === 1) toast(t('id_live_one', { name: '<bdi>' + esc((fresh[0].author && fresh[0].author.name) || t('id_unknown')) + '</bdi>', title: '<bdi>' + esc(fresh[0].title) + '</bdi>' }), 'ok');
+      else if (fresh.length > 1) toast(t('id_live_many', { n: num(fresh.length, 0) }), 'ok');
+    }
+    if (s.stale && S.route !== 'ideas') { s.stale = false; ideasBadge(); }
+    else if (s.stale && !typingHere()) { s.stale = false; render(); }
+  }
+  scheduleIdeas();
+}
+document.addEventListener('visibilitychange', () => { if (ideasLive()) scheduleIdeas(document.hidden ? null : 0); });
 if (window.CF_PLATFORM_READY) window.CF_PLATFORM_READY.then(ok => { if (ok && ideasStaff()) loadIdeas(); });
 /* the demonstration: what a student sends in another tab of this browser shows here at once */
 if (window.CF_DEMO) window.addEventListener('storage', e => {
@@ -10577,10 +10674,11 @@ function ideasPagePanel(s) {
 function ideaCardHTML(it, s) {
   const ed = s.edit[it.id] || {}, st = ed.status || it.status, reply = ed.reply !== undefined ? ed.reply : (it.reply || ''), a = it.author || {};
   const long = it.description.length > 700, open = !!s.more[it.id];
+  const fresh = !!(s.fresh && s.fresh[it.id] && Date.now() - s.fresh[it.id] < IDEAS_LIVE.fresh);
   const who = [a.name ? '<bdi>' + esc(a.name) + '</bdi>' : esc(t('id_unknown')), a.email ? `<span dir="ltr">${esc(a.email)}</span>` : '', a.institution ? '<bdi>' + esc(a.institution) + '</bdi>' : ''].filter(Boolean).join(' · ');
-  return `<article class="id-card" id="idea-${esc(it.id)}" data-status="${esc(it.status)}"><header><div class="id-h"><h3><bdi>${esc(it.title)}</bdi></h3>
+  return `<article class="id-card${fresh ? ' id-fresh' : ''}" id="idea-${esc(it.id)}" data-status="${esc(it.status)}"><header><div class="id-h"><h3><bdi>${esc(it.title)}</bdi></h3>
       <p class="id-who">${who}</p><p class="id-when">${t('id_sent', { d: fdate(it.createdAt, true) })}${it.reviewedAt ? ' · ' + t('id_reviewed', { d: fdate(it.reviewedAt, true) }) : ''}</p></div>
-      ${chip(t('idst_' + it.status), IDEA_TONE[it.status] || 'info')}</header>
+      <div class="id-chips">${fresh ? chip(t('id_just'), 'cyan') : ''}${chip(t('idst_' + it.status), IDEA_TONE[it.status] || 'info')}</div></header>
     <p class="id-desc" dir="auto">${esc(long && !open ? it.description.slice(0, 700).replace(/\s+\S*$/, '') + '…' : it.description)}</p>
     ${long ? `<button class="linkish small" data-act="idea-more" data-id="${esc(it.id)}">${t(open ? 'id_less' : 'id_more')}</button>` : ''}
     ${can('ideas_review') ? `<div class="id-review"><label class="field"><span>${t('id_status')}</span><select data-on="idea-status" data-id="${esc(it.id)}">${IDEA_ST.map(k => `<option value="${k}" ${st === k ? 'selected' : ''}>${t('idst_' + k)}</option>`).join('')}</select></label>
@@ -10603,7 +10701,7 @@ function pageIdeas() {
   if (!s.list && !s.loading && !s.error) setTimeout(loadIdeas, 0);
   const body = s.error && !s.list ? `<p class="warnbox">${t('id_error')}</p>` : !s.list ? `<p class="hint">${t('id_loading')}</p>` : ideasListHTML(s);
   return `<header class="page-head"><div><h1>${t('nav_ideas')}</h1><p class="lede">${t('id_p')}</p></div>
-      <div class="row-btns"><button class="btn small ghost" data-act="ideas-refresh" ${s.loading ? 'disabled' : ''}>${icon('reset')}<span>${t('id_refresh')}</span></button></div></header>
+      <div class="row-btns">${ideasLive() ? `<span class="id-live" title="${esc(t('id_live_t'))}"><span class="id-live-dot" aria-hidden="true"></span>${t('id_live')}<span class="sr-only">${t('id_live_t')}</span></span>` : ''}<button class="btn small ghost" data-act="ideas-refresh" ${s.loading ? 'disabled' : ''}>${icon('reset')}<span>${t('id_refresh')}</span></button></div></header>
     ${ideasDemoHTML()}${ideasPagePanel(s)}
     <section class="panel"><div class="id-list-head"><h2>${t('id_list_h')}</h2><input type="search" class="search" data-in="ideas-q" value="${esc(s.q)}" placeholder="${esc(t('id_search'))}" aria-label="${t('id_search')}"></div>
       <div id="ideas-body">${body}</div></section>`;
