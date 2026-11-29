@@ -193,7 +193,7 @@ say "The platform is running: https://$D" "المنصة تعمل: https://$D"
 say "Sign in with: $(envget ADMIN_EMAIL)" "ادخل بالحساب: $(envget ADMIN_EMAIL)"
 say "Students' page (share it with your students): https://$D/students" "صفحة الطلاب (شاركها مع طلابك): https://$D/students"
 if [ "$AI" = "True" ]; then
-  say "Claude features: on. Live web search: $([ "$WEB" = "True" ] && echo on || echo off). Web search must also be enabled for your organisation in the Claude Console." "ميزات Claude: مفعّلة. البحث المباشر في الويب: $([ "$WEB" = "True" ] && echo مفعّل || echo غير مفعّل). ويجب أيضًا تفعيل البحث في الويب لمؤسستك من Claude Console."
+  say "Claude features: on. Live web search: $([ "$WEB" = "True" ] && echo on || echo off). Web search is on for your organisation unless its administrator turned it off in the Claude Console. Check it in the platform under Admin > AI connection." "ميزات Claude: مفعّلة. البحث المباشر في الويب: $([ "$WEB" = "True" ] && echo مفعّل || echo غير مفعّل). والبحث في الويب مفعّل لمؤسستك ما لم يوقفه مسؤولها في Claude Console، وتتحقق منه في المنصة من «الإدارة» ثم «اتصال الذكاء الاصطناعي»."
 else
   say "Claude features: off. Add a key later with: bash setup.sh --key" "ميزات Claude: غير مفعّلة. يمكنك إضافة مفتاح لاحقًا بالأمر: bash setup.sh --key"
 fi

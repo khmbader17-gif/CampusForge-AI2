@@ -184,6 +184,7 @@ def check_target(manager, target):
 # ---------------------------------------------------------------- the students' page, as the administrator sets it
 PAGE_PATH = "org/student_page"
 SIGNUP_POLICIES = ("open", "approve", "closed")   # students sign up and sign in at once | an administrator approves | accounts are created by an administrator
+NEW_ROLES = ("ideas", "student")                  # what a new account can do: send ideas only | use the whole platform (a fair's judges try everything)
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -192,14 +193,15 @@ def clean_text(s: str) -> str:
 
 
 def student_page(db) -> dict:
-    """Whether ideas are accepted, the message students see and who creates student accounts. Until an administrator
-    saves the page, accounts follow ALLOW_SIGNUP and AUTO_APPROVE_SIGNUPS."""
+    """Whether ideas are accepted, the message students see, who creates student accounts and what a new account can
+    do. Until an administrator saves the page, accounts follow ALLOW_SIGNUP and AUTO_APPROVE_SIGNUPS, and send ideas only."""
     row = db.get(Document, PAGE_PATH)
     d = row.data if row and isinstance(row.data, dict) else {}
     signup = d.get("signup") if d.get("signup") in SIGNUP_POLICIES else (
         "closed" if not settings.allow_signup else "open" if settings.auto_approve else "approve")
     message = d.get("message") if isinstance(d.get("message"), str) else ""
-    return {"open": d.get("open") is not False, "message": message[:2000], "signup": signup, "saved": bool(row)}
+    new_role = d.get("newRole") if d.get("newRole") in NEW_ROLES else "ideas"
+    return {"open": d.get("open") is not False, "message": message[:2000], "signup": signup, "newRole": new_role, "saved": bool(row)}
 
 
 def public_user(u: User, full=False):
@@ -249,7 +251,7 @@ def start_session(db, user, response: Response):
 def public_config(db=Depends(get_db)):
     signup = student_page(db)["signup"]
     return {"institution": settings.institution_name, "allowSignup": signup != "closed", "allowedDomains": settings.allowed_domains,
-            "autoApprove": signup == "open", "ai": ai.available(), "webSearch": bool(ai.available() and settings.web_search), "engine": VERSION}
+            "autoApprove": signup == "open", "ai": ai.available(), "webSearch": ai.web_active(), "engine": VERSION}
 
 
 class RegisterIn(BaseModel):
@@ -265,7 +267,8 @@ def register(body: RegisterIn, request: Request, response: Response, db=Depends(
     # a whole venue or campus often reaches the server from one public address (a fair's Wi-Fi, a university network),
     # so the limit per address is generous; each account keeps its own, stricter limit at sign-in
     throttle("register:" + client_ip(request), limit=60)
-    signup = student_page(db)["signup"]
+    page = student_page(db)
+    signup = page["signup"]
     if signup == "closed":
         fail(403, "signup_closed")
     email = body.email.strip().lower()
@@ -277,8 +280,9 @@ def register(body: RegisterIn, request: Request, response: Response, db=Depends(
         fail(400, "domain_not_allowed")
     if db.scalar(select(User).where(User.email == email)):
         fail(409, "email_taken")
-    # new students can only write and send ideas; an administrator can open the whole platform to an account later
-    role = "admin" if first else "ideas"
+    # new students send ideas only, unless the administrator opened the whole platform to new accounts (a fair);
+    # an administrator can change any account's role later
+    role = "admin" if first else page["newRole"]
     status = "active" if (first or signup == "open") else "pending"
     u = User(email=email, name=body.name.strip(), password_hash=hash_password(body.password), role=role, status=status,
              institution=body.institution.strip(), country=body.country.strip().upper()[:2])
@@ -558,20 +562,23 @@ class PageIn(BaseModel):
     open: bool = True
     message: str = Field(default="", max_length=2000)
     signup: str = "open"
+    newRole: str = "ideas"
 
 
 @app.put("/api/admin/student-page")
 def save_student_page(body: PageIn, admin=Depends(require_perm("student_page")), db=Depends(get_db)):
     if body.signup not in SIGNUP_POLICIES:
         fail(400, "bad_signup")
-    data = {"open": bool(body.open), "message": clean_text(body.message).strip(), "signup": body.signup}
+    if body.newRole not in NEW_ROLES:
+        fail(400, "bad_role")
+    data = {"open": bool(body.open), "message": clean_text(body.message).strip(), "signup": body.signup, "newRole": body.newRole}
     row = db.get(Document, PAGE_PATH)
     if row:
         row.data, row.version, row.owner_id = data, (row.version or 0) + 1, admin.id
     else:
         db.add(Document(path=PAGE_PATH, collection="org", doc_id="student_page", owner_id=admin.id, data=data, version=1))
     db.commit()
-    audit(db, admin.id, "student_page", {"open": data["open"], "signup": data["signup"]})
+    audit(db, admin.id, "student_page", {"open": data["open"], "signup": data["signup"], "newRole": data["newRole"]})
     return student_page(db)
 
 
@@ -783,6 +790,26 @@ class AIIn(BaseModel):
 
 # which permission each Claude service needs: research with web search, the Sustainability Studio, help inside projects
 AI_PERMISSION = {"discovery": "discover", "novelty": "discover", "sustain": "sustain", "inspire": "sustain", "parts": "ai", "extract": "ai", "generic": "ai"}
+LIMITS_PATH = "sys/ai_limits"   # under sys/: the document store never serves it
+MAX_LIMIT = 100000
+
+
+def ai_limits(db) -> dict:
+    """AI requests allowed in 24 hours, per account and for the whole server (0: no limit). The administrator's saved
+    choice wins over AI_DAILY_LIMIT and AI_DAILY_TOTAL, so it can change during a fair without a redeploy."""
+    row = db.get(Document, LIMITS_PATH)
+    d = row.data if row and isinstance(row.data, dict) else {}
+    pick = lambda k, default: d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) and 0 <= d[k] <= MAX_LIMIT else default
+    return {"perUser": pick("perUser", settings.ai_daily_limit), "total": pick("total", settings.ai_daily_total), "saved": bool(row)}
+
+
+def _count_ai(db, since, user_id=None):
+    """Requests that count against a limit: answered or still running. A request the AI service refused (no credit,
+    a rejected key) does not use up anyone's allowance."""
+    q = select(func.count()).select_from(AIRequest).where(AIRequest.at_ts >= since, AIRequest.error.is_(None))
+    if user_id:
+        q = q.where(AIRequest.user_id == user_id)
+    return db.scalar(q) or 0
 
 
 @app.post("/api/ai/json")
@@ -793,9 +820,11 @@ def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
     if not has_perm(user, AI_PERMISSION[purpose]):
         fail(403, "no_permission")
     since = int(time.time()) - 86400
-    used = db.scalar(select(func.count()).select_from(AIRequest).where(AIRequest.user_id == user.id, AIRequest.at_ts >= since)) or 0
-    if settings.ai_daily_limit and used >= settings.ai_daily_limit:
-        fail(429, "rate_limited")
+    limits = ai_limits(db)
+    if limits["perUser"] and _count_ai(db, since, user.id) >= limits["perUser"]:
+        fail(429, "daily_limit")
+    if limits["total"] and _count_ai(db, since) >= limits["total"]:
+        fail(429, "daily_total")
     for im in body.images:
         try:
             raw = base64.b64decode(im.data, validate=True)
@@ -822,13 +851,80 @@ def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
                 r.ok = 1
                 s.commit()
 
+    def failed(code):
+        ai.mark_error(code)
+        with SessionLocal() as s:
+            r = s.get(AIRequest, row_id)
+            if r:
+                r.ok, r.error = 0, code[:40]
+                s.commit()
+
     def gen():
         try:
-            yield from ai.stream_answer(body.prompt, body.tier, purpose, on_usage, images)
+            yield from ai.with_heartbeat(ai.stream_answer(body.prompt, body.tier, purpose, on_usage, images))
+            ai.mark_ok()
         except Exception as exc:  # reported in-band because the response has already started
-            yield "\u0000CF-ERROR:" + ai.error_code(exc)
+            code = ai.error_code(exc)
+            failed(code)
+            yield ai.ERROR_MARK + code
 
-    return StreamingResponse(gen(), media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    # no-transform: a proxy must not hold the answer back to compress it, so the page sees each piece as it comes
+    return StreamingResponse(gen(), media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})
+
+
+# ---------------------------------------------------------------- the AI connection, for administrators
+def admin_user(user=Depends(current_user)):
+    if user.role != "admin":
+        fail(403, "no_permission")
+    return user
+
+
+def ai_usage(db, since) -> dict:
+    row = db.execute(select(func.count(), func.coalesce(func.sum(AIRequest.ok), 0), func.coalesce(func.sum(AIRequest.input_tokens), 0),
+                            func.coalesce(func.sum(AIRequest.output_tokens), 0), func.coalesce(func.sum(AIRequest.web_searches), 0),
+                            func.count(func.distinct(AIRequest.user_id))).where(AIRequest.at_ts >= since)).one()
+    errors = db.execute(select(AIRequest.error, func.count()).where(AIRequest.at_ts >= since, AIRequest.error.is_not(None))
+                        .group_by(AIRequest.error)).all()
+    purposes = db.execute(select(AIRequest.purpose, func.count()).where(AIRequest.at_ts >= since).group_by(AIRequest.purpose)).all()
+    return {"requests": int(row[0]), "ok": int(row[1]), "inputTokens": int(row[2]), "outputTokens": int(row[3]), "webSearches": int(row[4]),
+            "accounts": int(row[5]), "errors": {k: int(n) for k, n in errors if k}, "purposes": {k: int(n) for k, n in purposes}}
+
+
+@app.get("/api/admin/ai")
+def ai_status(admin=Depends(admin_user), db=Depends(get_db)):
+    """Whether the server's AI key is set and working, web search, usage and limits. The key itself is never sent."""
+    now = int(time.time())
+    return dict(ai.status(), limits=ai_limits(db), usage={"day": ai_usage(db, now - 86400), "month": ai_usage(db, now - 30 * 86400)})
+
+
+class AICheckIn(BaseModel):
+    web: bool = False
+
+
+@app.post("/api/admin/ai/check")
+def ai_check(body: AICheckIn, admin=Depends(admin_user), db=Depends(get_db)):
+    throttle("ai-check:" + admin.id, limit=12)
+    result = ai.check(bool(body.web))
+    audit(db, admin.id, "ai_check", {"ok": bool(result.get("ok")), "code": result.get("code"), "web": (result.get("web") or {}).get("ok")})
+    return result
+
+
+class LimitsIn(BaseModel):
+    perUser: int = Field(ge=0, le=MAX_LIMIT)
+    total: int = Field(ge=0, le=MAX_LIMIT)
+
+
+@app.put("/api/admin/ai/limits")
+def save_ai_limits(body: LimitsIn, admin=Depends(admin_user), db=Depends(get_db)):
+    data = {"perUser": int(body.perUser), "total": int(body.total)}
+    row = db.get(Document, LIMITS_PATH)
+    if row:
+        row.data, row.version, row.owner_id = data, (row.version or 0) + 1, admin.id
+    else:
+        db.add(Document(path=LIMITS_PATH, collection="sys", doc_id="ai_limits", owner_id=admin.id, data=data, version=1))
+    db.commit()
+    audit(db, admin.id, "ai_limits", data)
+    return ai_limits(db)
 
 
 # ---------------------------------------------------------------- web client

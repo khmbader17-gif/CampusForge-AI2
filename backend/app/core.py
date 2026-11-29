@@ -29,6 +29,13 @@ def _env_bool(name, default):
     return default if v is None or v.strip() == "" else v.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _env_float(name, default):
+    try:
+        return float(os.environ.get(name) or default)
+    except ValueError:
+        return default
+
+
 def _env_int(name, default):
     try:
         return int(os.environ.get(name) or default)
@@ -66,7 +73,9 @@ class Settings:
         self.web_search = _env_bool("CLAUDE_WEB_SEARCH", True)
         self.web_search_tool = _env("CLAUDE_WEB_SEARCH_TOOL", "web_search_20250305")
         self.web_search_max_uses = _env_int("CLAUDE_WEB_SEARCH_MAX_USES", 6)
-        self.ai_daily_limit = _env_int("AI_DAILY_LIMIT", 40)
+        self.ai_daily_limit = _env_int("AI_DAILY_LIMIT", 40)          # AI requests per account in 24 hours (0: no limit)
+        self.ai_daily_total = _env_int("AI_DAILY_TOTAL", 0)           # AI requests for the whole server in 24 hours (0: no limit)
+        self.ai_heartbeat_seconds = max(0.2, _env_float("AI_HEARTBEAT_SECONDS", 15.0))   # a quiet answer gets a keep-alive marker this often
         self.frontend_dir = Path(_env("FRONTEND_DIR", str(ROOT_DIR / "frontend")))
 
 
@@ -86,12 +95,16 @@ JSONType = JSON().with_variant(JSONB(), "postgresql")
 
 def add_missing_columns(db_engine):
     """create_all makes new tables but never changes old ones: a database from an earlier version gains the
-    columns added since (users.permissions)."""
+    columns added since (users.permissions, ai_requests.error)."""
     from sqlalchemy import inspect, text
-    have = {c["name"] for c in inspect(db_engine).get_columns("users")}
+    insp = inspect(db_engine)
+    have = {c["name"] for c in insp.get_columns("users")}
     if "permissions" not in have:
         with db_engine.begin() as conn:
             conn.execute(text("ALTER TABLE users ADD COLUMN permissions " + ("JSONB" if db_engine.dialect.name == "postgresql" else "JSON")))
+    if insp.has_table("ai_requests") and "error" not in {c["name"] for c in insp.get_columns("ai_requests")}:
+        with db_engine.begin() as conn:
+            conn.execute(text("ALTER TABLE ai_requests ADD COLUMN error VARCHAR(40)"))
 
 
 class User(Base):
@@ -163,6 +176,7 @@ class AIRequest(Base):
     output_tokens = Column(Integer, nullable=False, default=0)
     web_searches = Column(Integer, nullable=False, default=0)
     ok = Column(Integer, nullable=False, default=0)
+    error = Column(String(40), nullable=True)        # why a request failed (key_rejected, no_credit, ...), never the message
 
 
 def _make_engine(url):

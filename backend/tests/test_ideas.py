@@ -103,7 +103,7 @@ def test_page_settings_and_who_creates_accounts():
             new_student(st, "idea.page@uni.edu")
             assert admin.put("/api/admin/student-page", json={"open": True, "signup": "maybe"}, headers=H).json()["detail"]["code"] == "bad_signup"
             page = admin.put("/api/admin/student-page", json={"open": False, "message": "Send your idea before the 30th.\r\nOne idea each.", "signup": "approve"}, headers=H).json()
-            assert page == {"open": False, "message": "Send your idea before the 30th.\nOne idea each.", "signup": "approve", "saved": True}
+            assert page == {"open": False, "message": "Send your idea before the 30th.\nOne idea each.", "signup": "approve", "newRole": "ideas", "saved": True}
             assert st.get("/api/ideas/page").json() == {"open": False, "message": "Send your idea before the 30th.\nOne idea each."}
             assert st.post("/api/ideas", json=IDEA, headers=H).json()["detail"]["code"] == "ideas_closed"
             cfg = c.get("/api/config").json()
