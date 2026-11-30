@@ -992,6 +992,12 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .ai-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ai-banner>.ic{width:18px;height:18px;color:var(--risk);flex:none}
 .ai-banner>span{flex:1 1 220px}
+/* global discovery for any idea: only a description */
+.fd-form textarea{width:100%;min-height:128px;resize:vertical;font:inherit;line-height:1.55}
+.fd-form h2 label{cursor:pointer}
+.fd-for{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.fd-make{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-top:16px}
+.fd-make p{margin:0;flex:1 1 240px;color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -8148,7 +8154,7 @@ function shellHTML(content) {
   <header class="topbar">
     <button class="icon-btn menu-btn" data-act="menu" aria-label="${t('menu')}" aria-expanded="${S.ui.menu}">${icon('menu')}</button>
     <a class="brand" href="#home">${logoSVG()}<span>CampusForge AI</span></a>
-    ${can('projects') ? projectSelect() : ''}
+    ${can('projects') && S.route !== 'discover' ? projectSelect() : ''}
     <span class="grow"></span>
     ${storageChip()}
     ${langSeg()}
@@ -8714,7 +8720,7 @@ function pageReport() {
   if (!p) return noProject();
   const dl = S.caps.downloads;
   return `<header class="page-head"><div><h1>${t('nav_report')}</h1><p class="lede">${t('rp_p')}</p></div>
-    <div class="row-btns report-actions"><button class="btn primary" data-act="rp-pdf" ${dl === null ? 'disabled' : ''}>${icon('download')}<span>${t('rp_pdf')}</span></button><button class="btn ghost" data-act="rp-html" ${dl === null ? 'disabled' : ''}>${t('rp_html')}</button><button class="btn ghost" data-act="rp-json" ${dl === null ? 'disabled' : ''}>${t('rp_json')}</button>${submitButton()}</div></header>
+    <div class="row-btns report-actions"><a class="btn ghost" href="#similar">${icon('globe')}<span>${t('nav_similar')}</span></a><button class="btn primary" data-act="rp-pdf" ${dl === null ? 'disabled' : ''}>${icon('download')}<span>${t('rp_pdf')}</span></button><button class="btn ghost" data-act="rp-html" ${dl === null ? 'disabled' : ''}>${t('rp_html')}</button><button class="btn ghost" data-act="rp-json" ${dl === null ? 'disabled' : ''}>${t('rp_json')}</button>${submitButton()}</div></header>
   ${dl === null ? `<p class="hint">${t('export_unavailable')}</p>` : ''}
   <div class="paper-wrap">${reportDocHTML(p)}</div>`;
 }
@@ -9030,6 +9036,7 @@ ICONS.tag = 'M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5zM8 8h.01';
 ICONS.upload = 'M12 16V5M7 10l5-5 5 5M5 20h14';
 ROUTES.splice(ROUTES.indexOf('gaps') + 1, 0, 'discover');
 NAV.splice(NAV.findIndex(x => x[0] === 'gaps') + 1, 0, ['discover', 'globe']);
+ROUTES.splice(ROUTES.indexOf('discover') + 1, 0, 'similar');   /* a project's similar work and new features, opened from the project's pages */
 const OMR_PER_USD = 0.3845; /* official peg: 1 OMR = 2.6008 USD */
 const ISO = 'AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW'.split(' ');
 const DC_TYPES = ['university', 'paper', 'patent', 'open_source', 'product'];
@@ -9130,13 +9137,14 @@ function claudeErrText(code) {
   const k = AI_FAIL_TEXT[code] || ((code === 'unavailable' || DENIED.indexOf(code) >= 0) ? unavailableKey() : (code === 'invalid_json' || code === 'empty_result' || code === 'empty_completion') ? 'dc_none' : 'dc_failed');
   return t(k) + (code ? ' ' + t('err_code', { c: esc(code) }) : '');
 }
-function dcStatusHTML(st) {
+function dcStatusHTML(st, acts) {
+  const A = acts || { run: 'dc-run', cancel: 'dc-cancel' };
   if (st.busy) {
     const secs = Math.max(0, Math.round((Date.now() - st.started) / 1000));
-    return `<div class="dc-status busy"><span class="spin" aria-hidden="true"></span><div><b>${st.count ? t('dc_receiving', { n: num(st.count, 0) }) : t('dc_thinking')}</b><small class="d-block">${t('dc_elapsed', { s: num(secs, 0) })}${st.count ? '' : '. ' + t('dc_wait_note')}</small></div><button class="btn small ghost" data-act="dc-cancel">${t('dc_cancel')}</button></div>`;
+    return `<div class="dc-status busy"><span class="spin" aria-hidden="true"></span><div><b>${st.count ? t('dc_receiving', { n: num(st.count, 0) }) : t('dc_thinking')}</b><small class="d-block">${t('dc_elapsed', { s: num(secs, 0) })}${st.count ? '' : '. ' + t('dc_wait_note')}</small></div><button class="btn small ghost" data-act="${A.cancel}">${t('dc_cancel')}</button></div>`;
   }
   if (st.phase === 'done' || st.phase === 'partial') return `<div class="dc-status ${st.phase === 'done' ? 'ok' : 'warn'}">${icon(st.phase === 'done' ? 'check' : 'alert')}<div><b>${st.msg}</b></div></div>`;
-  if (st.phase === 'error') return `<div class="dc-status err">${icon('alert')}<div><b>${st.msg}</b></div><button class="btn small ghost" data-act="dc-run">${t('dc_retry')}</button></div>`;
+  if (st.phase === 'error') return `<div class="dc-status err">${icon('alert')}<div><b>${st.msg}</b></div><button class="btn small ghost" data-act="${A.run}">${t('dc_retry')}</button></div>`;
   return '';
 }
 function updateDcStatus() { const el = $('#dc-status'); if (el) el.innerHTML = dcStatusHTML(discState()); }
@@ -9198,7 +9206,7 @@ async function runDiscovery() {
   if (!sample || S.caps.sampleHidden) { st.phase = 'error'; st.msg = claudeErrText('unavailable'); updateDcStatus(); toast(t(unavailableKey()), 'warn'); return; }
   st.busy = true; st.phase = 'thinking'; st.started = Date.now(); st.count = 0; st.live = [];
   st.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  if (S.route === 'discover') render();
+  if (S.route === 'similar') render();
   clearInterval(st.timer); st.timer = setInterval(updateDcStatus, 1000);
   const list = capIds().map(c => '- ' + c + ': ' + D.TAGS[c].en).join('\n');
   const prompt = DISCOVERY_PROMPT.replace('{REGION}', REGION_EN[st.region] || REGION_EN.world).replace('{TYPES}', st.types.join(', ')) +
@@ -9238,7 +9246,7 @@ async function runDiscovery() {
   softRefresh();
   updateDcStatus();
   /* the verdict and the features that would set the idea apart come first after a search */
-  const nv = st.phase !== 'error' && S.route === 'discover' && $('#nv-panel');
+  const nv = st.phase !== 'error' && S.route === 'similar' && $('#nv-panel');
   if (nv) nv.scrollIntoView({ behavior: mm('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth', block: 'start' });
   /* when the idea already exists, Claude starts looking for a feature that sets it apart */
   if (st.phase === 'done') nvAfterDiscovery(p);
@@ -9260,20 +9268,38 @@ function dcBadge(it) {
   if (it.check === 'ok') return `<span class="chip ok" title="${esc(it.how === 'title' ? t('dc_v_how_title') : it.how === 'page' ? t('dc_v_how_page') : it.srcTitle || '')}">${icon('check')} ${t('dc_v_ok')}</span>`;
   return it.check === 'no' ? chip(t('dc_v_no'), 'risk') : chip(t('dc_v_none'), 'info');
 }
-function dcCard(p, it, i, pc, live) {
-  const shared = pc.filter(c => it.capabilities.indexOf(c) >= 0);
+function dcCard(p, it, i, pc, live, opts) {
+  const o = opts || { start: 'dc-start', rel: 'dc_relation' };
+  const shared = pc ? pc.filter(c => it.capabilities.indexOf(c) >= 0) : [];
   const q = (it.title + ' ' + (it.organization || '')).trim();
   const links = (VERIFY_BY_TYPE[it.type] || ['web']).map(k => `<a href="${esc(VERIFY[k](q))}" target="_blank" rel="noopener noreferrer">${k === 'web' ? t('dc_web') : VERIFY_LABEL[k]}</a>`).join('');
   const meta = [esc(it.organization || ''), it.country ? esc(countryName(it.country)) : '', it.year ? String(it.year) : ''].filter(Boolean).join(S.lang === 'ar' ? '، ' : ', ');
   const sum = it.summary[S.lang] || it.summary.en, rel = it.relation[S.lang] || it.relation.en;
   return `<article class="dc-card"><header><span class="flag" aria-hidden="true">${flagOf(it.country)}</span><div><h3><bdi>${esc(it.title)}</bdi></h3><p class="small muted">${meta}</p></div></header>
     <p class="tags">${chip(t('dc_t_' + it.type), 'cyan')} ${confChip(it.confidence)}${live ? '' : ' ' + dcBadge(it)}</p>
-    ${sum ? `<p class="small">${esc(sum)}</p>` : ''}${rel ? `<p class="small"><b>${t('dc_relation')}:</b> ${esc(rel)}</p>` : ''}
-    <div class="overlap"><div class="bar"><span style="width:${Math.round(shared.length / Math.max(1, pc.length) * 100)}%"></span></div><small>${t('dc_overlap', { s: num(shared.length, 0), n: num(pc.length, 0) })}${shared.length ? ': ' + listJoin(shared.map(c => esc(tagLabel(c)))) : ''}</small></div>
+    ${sum ? `<p class="small">${esc(sum)}</p>` : ''}${rel ? `<p class="small"><b>${t(o.rel)}:</b> ${esc(rel)}</p>` : ''}
+    ${pc ? `<div class="overlap"><div class="bar"><span style="width:${Math.round(shared.length / Math.max(1, pc.length) * 100)}%"></span></div><small>${t('dc_overlap', { s: num(shared.length, 0), n: num(pc.length, 0) })}${shared.length ? ': ' + listJoin(shared.map(c => esc(tagLabel(c)))) : ''}</small></div>` : ''}
     ${it.url && it.check === 'ok' && !live ? `<p class="dc-links"><span class="muted">${t('dc_source')}:</span><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc(it.srcTitle || '')}">${esc(hostOf(it.url))}</a></p>` : ''}${it.check === 'no' && !live ? `<p class="small risk-t">${t('dc_v_no_p')}</p>` : ''}<p class="dc-links"><span class="muted">${t('dc_verify')}:</span>${links}</p>
-    ${live ? '' : `<footer><button class="btn small ghost" data-act="dc-start" data-i="${i}">${t('dc_start')}</button></footer>`}</article>`;
+    ${live || !can('projects') ? '' : `<footer><button class="btn small ghost" data-act="${o.start}" data-i="${i}">${t('dc_start')}</button></footer>`}</article>`;
 }
-function pageDiscover() {
+function dcSideHTML(dc, pc) {
+  const byC = {};
+  dc.items.forEach(it => { const k = it.country || '??'; byC[k] = (byC[k] || 0) + 1; });
+  const countries = Object.keys(byC).sort((a, b) => byC[b] - byC[a]), maxC = Math.max(...Object.values(byC));
+  const cov = pc ? pc.map(c => [c, dc.items.filter(it => it.capabilities.indexOf(c) >= 0).length]).sort((a, b) => a[1] - b[1]) : [];
+  return `<section class="panel"><h2>${t('dc_countries')}</h2>${countries.map(c => `<div class="cbar"><span>${c === '??' ? '🌐' : flagOf(c)} ${esc(c === '??' ? t('dc_unknown_country') : countryName(c))}</span><div class="bar"><span style="width:${Math.round(byC[c] / maxC * 100)}%"></span></div><b>${num(byC[c], 0)}</b></div>`).join('')}</section>
+    ${cov.length ? `<section class="panel"><h2>${t('dc_coverage')}</h2><p class="hint">${t('dc_coverage_p')}</p>${cov.map(([c, n]) => `<div class="cbar"><span>${esc(tagLabel(c))}</span><div class="bar"><span style="width:${Math.round(n / dc.items.length * 100)}%"></span></div><b>${num(n, 0)}</b></div>`).join('')}</section>` : ''}
+    ${dc.themes && dc.themes[S.lang] && dc.themes[S.lang].length ? `<section class="panel"><h2>${t('dc_themes')}</h2><p class="tags">${dc.themes[S.lang].map(x => chip(esc(x), 'info')).join(' ')}</p></section>` : ''}`;
+}
+/* how many works the search confirmed, with the Verified only switch */
+function dcVerifyHTML(dc, only, act) {
+  const okN = dc.items.filter(it => it.check === 'ok').length;
+  return dc.checked ? `<p class="dc-verify ok">${icon('check')}<span>${t('dc_v_sum', { a: num(okN, 0), n: num(dc.items.length, 0), p: num(dc.pages || 0, 0) })}</span>${okN && okN < dc.items.length ? `<button class="btn small ghost" data-act="${act}" aria-pressed="${only}">${t(only ? 'dc_v_all' : 'dc_v_only')}</button>` : ''}</p>`
+    : `<p class="dc-verify">${icon('alert')}<span>${t(dc.checked === false ? 'dc_v_unchecked' : 'dc_v_legacy')}</span></p>`;
+}
+function dcCountries(dc) { return uniqA(dc.items.map(it => it.country).filter(Boolean)).length; }
+/* the open project's similar work: its description, overlaps with its functions, the novelty finder and the report */
+function pageSimilar() {
   const p = activeP();
   if (!p) return noProject();
   const st = discState();
@@ -9281,30 +9307,20 @@ function pageDiscover() {
   const q = st.q !== null ? st.q : defaultQuery(p), smp = S.caps.sample, dc = p.discovery;
   const unavailable = smp === null || S.caps.sampleHidden;
   const form = `<section class="panel"><h2>${t('dc_query')}</h2>
-    <textarea rows="5" data-in="dc-q" aria-label="${t('dc_query')}">${esc(q)}</textarea>
-    <div class="dc-opts"><label class="field"><span>${t('dc_region')}</span><select data-on="dc-region">${DC_REGIONS.map(r => `<option value="${r}" ${st.region === r ? 'selected' : ''}>${t('dc_r_' + r)}</option>`).join('')}</select></label>
-    <fieldset class="dc-types"><legend>${t('dc_types')}</legend>${DC_TYPES.map(ty => `<label class="tog"><input type="checkbox" data-on="dc-type" data-v="${ty}" ${st.types.indexOf(ty) >= 0 ? 'checked' : ''}><span>${t('dc_t_' + ty)}</span></label>`).join('')}</fieldset></div>
+    <textarea rows="5" data-in="dc-q" dir="auto" aria-label="${t('dc_query')}">${esc(q)}</textarea>
     <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('dc_busy')}</span></button>` : `<button class="btn primary" data-act="dc-run" ${unavailable ? 'disabled' : ''}>${icon('globe')}<span>${t('dc_run')}</span></button>`}</div>
     ${unavailable ? `<p class="warnbox">${t(unavailableKey())}</p>` : ''}
     <p class="hint">${t(liveSearch() ? 'dc_note_live' : 'dc_note_knowledge')}</p><p class="hint">${t('dc_note_privacy')}</p></section>`;
   let results = `<div class="empty small"><p>${t('dc_empty')}</p></div>`, side = '';
   if (dc && dc.items && dc.items.length) {
-    const pc = projectCaps(p), byC = {};
-    dc.items.forEach(it => { const k = it.country || '??'; byC[k] = (byC[k] || 0) + 1; });
-    const countries = Object.keys(byC).sort((a, b) => byC[b] - byC[a]), maxC = Math.max(...Object.values(byC));
-    const cov = pc.map(c => [c, dc.items.filter(it => it.capabilities.indexOf(c) >= 0).length]).sort((a, b) => a[1] - b[1]);
-    side = `<section class="panel"><h2>${t('dc_countries')}</h2>${countries.map(c => `<div class="cbar"><span>${c === '??' ? '🌐' : flagOf(c)} ${esc(c === '??' ? t('dc_unknown_country') : countryName(c))}</span><div class="bar"><span style="width:${Math.round(byC[c] / maxC * 100)}%"></span></div><b>${num(byC[c], 0)}</b></div>`).join('')}</section>
-      <section class="panel"><h2>${t('dc_coverage')}</h2><p class="hint">${t('dc_coverage_p')}</p>${cov.map(([c, n]) => `<div class="cbar"><span>${esc(tagLabel(c))}</span><div class="bar"><span style="width:${Math.round(n / dc.items.length * 100)}%"></span></div><b>${num(n, 0)}</b></div>`).join('')}</section>
-      ${dc.themes && dc.themes[S.lang] && dc.themes[S.lang].length ? `<section class="panel"><h2>${t('dc_themes')}</h2><p class="tags">${dc.themes[S.lang].map(x => chip(esc(x), 'info')).join(' ')}</p></section>` : ''}`;
-    const okN = dc.items.filter(it => it.check === 'ok').length, only = !!st.onlyOk && dc.checked && okN > 0;
-    const vsum = dc.checked ? `<p class="dc-verify ok">${icon('check')}<span>${t('dc_v_sum', { a: num(okN, 0), n: num(dc.items.length, 0), p: num(dc.pages || 0, 0) })}</span>${okN && okN < dc.items.length ? `<button class="btn small ghost" data-act="dc-only" aria-pressed="${only}">${t(only ? 'dc_v_all' : 'dc_v_only')}</button>` : ''}</p>`
-      : `<p class="dc-verify">${icon('alert')}<span>${t(dc.checked === false ? 'dc_v_unchecked' : 'dc_v_legacy')}</span></p>`;
-    results = `<p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(countries.filter(c => c !== '??').length, 0), d: fdate(dc.ts, true) })}</p>${vsum}
+    const pc = projectCaps(p), okN = dc.items.filter(it => it.check === 'ok').length, only = !!st.onlyOk && dc.checked && okN > 0;
+    side = dcSideHTML(dc, pc);
+    results = `<p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(dcCountries(dc), 0), d: fdate(dc.ts, true) })}</p>${dcVerifyHTML(dc, only, 'dc-only')}
       ${dc.note && dc.note[S.lang] ? `<p class="hint">${esc(dc.note[S.lang])}</p>` : ''}<p class="note">${t('dc_disclaimer')}</p>
       ${nvPanelHTML(p)}
       <div class="dc-list">${dc.items.map((it, i) => only && it.check !== 'ok' ? '' : dcCard(p, it, i, pc)).join('')}</div>`;
   }
-  return `<header class="page-head"><div><h1>${t('nav_discover')}</h1><p class="lede">${t('dc_p')}</p></div></header>
+  return `<header class="page-head"><div><h1>${t('nav_similar')}</h1><p class="lede">${t('sim_p')}</p></div><a class="btn ghost" href="#discover">${icon('globe')}<span>${t('sim_free')}</span></a></header>
     <div class="dc-layout"><div>${form}<div id="dc-status" aria-live="polite">${dcStatusHTML(st)}</div>${st.busy ? `<div id="dc-live" class="dc-list">${liveCardsHTML(p, st.live || [])}</div>` : results}</div><aside>${st.busy ? '' : side}</aside></div>`;
 }
 function discoveryReportHTML(p) {
@@ -9316,7 +9332,7 @@ function discoveryReportHTML(p) {
   return `<h2>${t('rp_s7')}</h2><p class="rp-meta">${t(dc.source === 'claude-web' ? 'rp_dc_note_live' : 'rp_dc_note', { d: fdate(dc.ts, true) })}${dc.checked ? ' ' + t('rp_dc_verified', { a: num(okN, 0), n: num(dc.items.length, 0) }) : ''}</p>
     <table><thead><tr><th>${t('dc_item')}</th><th>${t('np_country')}</th><th>${t('type')}</th><th>${t('dc_overlap_h')}</th><th>${t('dc_source')}</th></tr></thead><tbody>${dc.items.map(it => `<tr><td>${esc(it.title)}<br><span class="rp-meta">${esc(it.organization || '')}${it.year ? ', ' + it.year : ''}</span></td><td>${esc(it.country ? countryName(it.country) : '–')}</td><td>${t('dc_t_' + it.type)}</td><td>${num(pc.filter(c => it.capabilities.indexOf(c) >= 0).length, 0)}/${num(pc.length, 0)}</td><td>${src(it)}</td></tr>`).join('')}</tbody></table>${noveltyReportHTML(p)}`;
 }
-PAGES.discover = pageDiscover;
+PAGES.similar = pageSimilar;
 IN['dc-q'] = el => { discState().q = el.value; };
 ACT['dc-only'] = () => { const st = discState(); st.onlyOk = !st.onlyOk; render(); };
 ON['dc-region'] = el => { discState().region = el.value; };
@@ -9327,6 +9343,115 @@ ACT['dc-start'] = el => {
   const p = activeP(), it = p && p.discovery && p.discovery.items[+el.dataset.i];
   if (!it) return;
   S.ui.np = Object.assign(newDraft(), { title: it.title.slice(0, 120), domain: p.domain || 'other', desc: [it.summary[S.lang] || it.summary.en, it.relation[S.lang] || it.relation.en].filter(Boolean).join('\n') });
+  saveDraft(); location.hash = '#new';
+};
+
+/* ---------- global discovery: any idea, from its description alone (no project, name or category) ---------- */
+Object.assign(L.S, {
+  fd_p: ['Describe any idea, and the platform searches for universities, research groups, patents, open-source projects and products around the world that have worked on something like it. Check each one yourself.', 'صف أي فكرة، فتبحث المنصة عن الجامعات ومجموعات البحث وبراءات الاختراع والمشاريع مفتوحة المصدر والمنتجات حول العالم التي عملت على ما يشبهها. وتحقق من كل عمل بنفسك.'],
+  fd_label: ['Describe the idea', 'صف الفكرة'],
+  fd_ph: ['For example: a phone app that shows which study rooms in the library are free right now, from small sensors on the doors.', 'مثال: تطبيق جوال يعرض القاعات الدراسية الفارغة في المكتبة الآن، من حساسات صغيرة على الأبواب.'],
+  fd_hint: ['The description is all it needs: no name, no project and no category.', 'يكفي الوصف وحده، دون اسم أو مشروع أو تصنيف.'],
+  fd_run: ['Search the world', 'ابحث حول العالم'], fd_busy: ['Searching', 'جارٍ البحث'],
+  fd_empty: ['Describe any idea above, then press Search the world.', 'صف أي فكرة في الأعلى، ثم اضغط «ابحث حول العالم».'],
+  fd_for: ['Results for', 'نتائج البحث عن'], fd_relation: ['Relation to your idea', 'العلاقة بفكرتك'],
+  fd_disclaimer: ['These are similar works the search found. It is not a novelty or patentability assessment.', 'هذه أعمال مشابهة وجدها البحث، وليست تقييمًا للجِدّة أو لقابلية الحصول على براءة اختراع.'],
+  fd_make: ['Turn my idea into a project', 'حوّل فكرتي إلى مشروع'],
+  fd_make_p: ['Opens New project with your description, so the engine maps it to functions and parts.', 'يفتح «مشروع جديد» وفيه وصفك، ليحوّله المحرك إلى وظائف وقطع.'],
+  nav_similar: ['Similar work for this project', 'الأعمال المشابهة لهذا المشروع'],
+  sim_p: ['Similar work worldwide for the open project, how much of it each one covers, and the features none of them uses, checked by the engine on your project.', 'الأعمال المشابهة حول العالم للمشروع المفتوح، وما يغطيه كل منها من مشروعك، والميزات التي لا يستخدمها أيٌّ منها، ويفحصها المحرك على مشروعك.'],
+  sim_free: ['Search for any idea', 'ابحث عن أي فكرة']
+});
+const findState = () => S.ui.find || (S.ui.find = { q: '', busy: false, ctrl: null, phase: null, msg: '', res: null, onlyOk: false, live: [], count: 0 });
+const FIND_ACTS = { run: 'fd-run', cancel: 'fd-cancel' }, FIND_CARD = { start: 'fd-start', rel: 'fd_relation' };
+/* the same module and rules as a project's discovery, about the idea itself: the whole world, every kind of source */
+function findPrompt(q) {
+  return DISCOVERY_PROMPT.replace('similar to the project below', 'similar to the idea below')
+    .replace('one sentence on how it relates to the project', 'one sentence on how it relates to the idea')
+    .replace('"capabilities":["capability ids from the list"],', '')
+    .replace('{REGION}', REGION_EN.world).replace('{TYPES}', DC_TYPES.join(', ')) + '\n\nIdea:\n"""\n' + q.slice(0, 4000) + '\n"""';
+}
+function updateFindStatus() { const el = $('#fd-status'); if (el) el.innerHTML = dcStatusHTML(findState(), FIND_ACTS); }
+async function runFind() {
+  const st = findState();
+  if (st.busy) return;
+  const q = String(st.q || '').trim();
+  if (!q) { toast(t('dc_need_query'), 'warn'); const el = $('#fd-q'); if (el) el.focus(); return; }
+  const sample = await getCap('sample');
+  if (!sample || S.caps.sampleHidden) { st.phase = 'error'; st.msg = claudeErrText('unavailable'); updateFindStatus(); toast(t(unavailableKey()), 'warn'); return; }
+  st.busy = true; st.phase = 'thinking'; st.started = Date.now(); st.count = 0; st.live = [];
+  st.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (S.route === 'discover') render();
+  clearInterval(st.timer); st.timer = setInterval(updateFindStatus, 1000);
+  let last = 0;
+  const onText = ({ text }) => {
+    const now = Date.now();
+    if (now - last < 400) return;
+    last = now;
+    const items = salvageItems(text);
+    if (items.length !== st.count) {
+      st.count = items.length;
+      st.live = validateDiscovery({ items }).items;
+      const box = $('#fd-live');
+      if (box) box.innerHTML = st.live.map((it, i) => dcCard(null, it, i, null, true, FIND_CARD)).join('');
+    }
+    updateFindStatus();
+  };
+  try {
+    const r = await askJSON(findPrompt(q), { tier: 'default', signal: st.ctrl ? st.ctrl.signal : null, onText });
+    const v = validateDiscovery(r.value);
+    if (!v.items.length) throw { code: r.code || 'empty_result' };
+    const chk = dcVerify(v.items, r), secs = Math.round((Date.now() - st.started) / 1000);
+    st.res = { ts: Date.now(), query: q.slice(0, 4000), items: v.items, themes: v.themes, note: v.note, source: liveSearch() ? 'claude-web' : 'claude-knowledge', partial: !!r.partial,
+      checked: chk.checked, pages: chk.pages, verified: chk.ok };
+    st.onlyOk = false;
+    st.phase = r.partial ? 'partial' : 'done';
+    st.msg = r.partial ? t(r.code === 'cancelled' ? 'dc_stopped_partial' : 'dc_partial_status', { n: num(v.items.length, 0) }) : t('dc_done_status', { n: num(v.items.length, 0), s: num(secs, 0) });
+    toast(st.msg, r.partial ? 'warn' : 'ok');
+  } catch (e) {
+    st.phase = 'error'; st.msg = claudeErrText(e && e.code);
+    toast(st.msg, 'warn');
+  }
+  clearInterval(st.timer); st.busy = false; st.ctrl = null; st.live = [];
+  if (S.route === 'discover') render();
+  updateFindStatus();
+}
+function pageDiscover() {
+  const st = findState(), smp = S.caps.sample, dc = st.res, unavailable = smp === null || S.caps.sampleHidden;
+  const form = `<section class="panel fd-form"><h2><label for="fd-q">${t('fd_label')}</label></h2>
+    <textarea id="fd-q" rows="5" dir="auto" maxlength="4000" data-in="fd-q" placeholder="${esc(t('fd_ph'))}">${esc(st.q || '')}</textarea>
+    <p class="hint">${t('fd_hint')}</p>
+    <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('fd_busy')}</span></button>` : `<button class="btn primary" data-act="fd-run" ${unavailable ? 'disabled' : ''}>${icon('globe')}<span>${t('fd_run')}</span></button>`}</div>
+    ${unavailable ? `<p class="warnbox">${t(unavailableKey())}</p>` : ''}
+    <p class="hint">${t(liveSearch() ? 'dc_note_live' : 'dc_note_knowledge')}</p><p class="hint">${t('dc_note_privacy')}</p></section>`;
+  let results = `<div class="empty small"><p>${t('fd_empty')}</p></div>`, side = '';
+  if (dc && dc.items && dc.items.length) {
+    const okN = dc.items.filter(it => it.check === 'ok').length, only = !!st.onlyOk && dc.checked && okN > 0;
+    side = dcSideHTML(dc, null);
+    results = `<p class="fd-for"><span class="muted">${t('fd_for')}:</span> <bdi>${esc(dc.query.length > 240 ? dc.query.slice(0, 240) + '…' : dc.query)}</bdi></p>
+      <p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(dcCountries(dc), 0), d: fdate(dc.ts, true) })}</p>${dcVerifyHTML(dc, only, 'fd-only')}
+      ${dc.note && dc.note[S.lang] ? `<p class="hint">${esc(dc.note[S.lang])}</p>` : ''}<p class="note">${t('fd_disclaimer')}</p>
+      <div class="dc-list">${dc.items.map((it, i) => only && it.check !== 'ok' ? '' : dcCard(null, it, i, null, false, FIND_CARD)).join('')}</div>
+      ${can('projects') ? `<section class="panel fd-make"><p>${t('fd_make_p')}</p><button class="btn primary" data-act="fd-new">${icon('plus')}<span>${t('fd_make')}</span></button></section>` : ''}`;
+  }
+  return `<header class="page-head"><div><h1>${t('nav_discover')}</h1><p class="lede">${t('fd_p')}</p></div></header>
+    <div class="dc-layout"><div>${form}<div id="fd-status" aria-live="polite">${dcStatusHTML(st, FIND_ACTS)}</div>${st.busy ? `<div id="fd-live" class="dc-list">${(st.live || []).map((it, i) => dcCard(null, it, i, null, true, FIND_CARD)).join('')}</div>` : results}</div><aside>${st.busy ? '' : side}</aside></div>`;
+}
+PAGES.discover = pageDiscover;
+IN['fd-q'] = el => { findState().q = el.value; };
+ACT['fd-run'] = () => { runFind(); };
+ACT['fd-cancel'] = () => { const st = findState(); if (st.ctrl) st.ctrl.abort(); };
+ACT['fd-only'] = () => { const st = findState(); st.onlyOk = !st.onlyOk; render(); };
+ACT['fd-start'] = el => {
+  const st = findState(), it = st.res && st.res.items[+el.dataset.i];
+  if (!it) return;
+  S.ui.np = Object.assign(newDraft(), { title: it.title.slice(0, 120), domain: 'other', desc: [it.summary[S.lang] || it.summary.en, it.relation[S.lang] || it.relation.en].filter(Boolean).join('\n') });
+  saveDraft(); location.hash = '#new';
+};
+ACT['fd-new'] = () => {
+  const st = findState(), q = String((st.res && st.res.query) || st.q || '').trim();
+  if (!q) return;
+  S.ui.np = Object.assign(newDraft(), { desc: q.slice(0, 4000) });
   saveDraft(); location.hash = '#new';
 };
 
@@ -11026,7 +11151,7 @@ async function nvRunAI(p, auto) {
   const a = nvAI(p.id);
   if (!p.discovery || !p.discovery.items || a.busy) return;
   a.busy = true; a.err = ''; a.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  if (S.route === 'discover' && activeP() === p) render();
+  if (S.route === 'similar' && activeP() === p) render();
   try {
     const prev = (p.discovery.ai && p.discovery.ai.features) || [], web = liveSearch();
     let shown = [];
@@ -11055,7 +11180,7 @@ async function nvRunAI(p, auto) {
     if (a.err && !auto) toast(a.err, 'warn');
   }
   a.busy = false; a.ctrl = null;
-  if (S.route === 'discover' && activeP() === p) render();
+  if (S.route === 'similar' && activeP() === p) render();
 }
 /* After a discovery that finds the idea (or something close), Claude starts looking for a new feature by itself,
    once for that discovery. */
@@ -11795,7 +11920,7 @@ Object.assign(L.S, {
   va_novel_src: ['Its source, returned by the web search: {h}.', 'ومصدره صفحة أعادها البحث في الإنترنت: {h}.'], va_novel_unv: ['It did not appear in the pages the search returned, so check it before you mention it.', 'ولم يظهر في الصفحات التي أعادها البحث، فتحقق منه قبل أن تذكره.'],
   va_novel_unchecked: ['It was not checked with a web search, so check it before you mention it.', 'ولم يُتحقق منه ببحث في الإنترنت، فتحقق منه قبل أن تذكره.'],
   va_novel_tip: ['The comparison covers only the works the search found; it is not a patent search.', 'تشمل المقارنة الأعمال التي وجدها البحث فقط، وليست بحثًا في براءات الاختراع.'],
-  va_novel_todo: ['Run the global discovery first: it finds similar work worldwide and measures how much of your project each one covers.', 'شغّل الاكتشاف الدولي أولًا، فهو يجد الأعمال المشابهة حول العالم ويقيس ما يغطيه كل منها من مشروعك.'],
+  va_novel_todo: ['Search for similar work for this project first: it finds similar work worldwide and measures how much of your project each one covers.', 'ابحث أولًا عن الأعمال المشابهة لهذا المشروع، فهو يجد الأعمال المشابهة حول العالم ويقيس ما يغطيه كل منها من مشروعك.'],
   vq_method: ['How did you choose and check your design?', 'كيف اخترت تصميمك وتحققت منه؟'],
   va_method: ['With the FGAR engine. The project is a graph of functions, components and parts; rules R1–R9 decide whether each function is covered, and V1–V6 check availability, support, required functions, budget, deadline and compatibility. Designs are ranked by {w}.', 'باستخدام محرك FGAR. فالمشروع مخطط من الوظائف والمكونات والقطع، وتحدد القواعد R1–R9 هل كل وظيفة مغطاة، وتتحقق V1–V6 من التوفر والدعم والوظائف الأساسية والميزانية والموعد والتوافق. وتُرتَّب التصاميم حسب {w}.'],
   va_method_ok: ['For this design every rule passes: {c} of {b}, day {d} of {D}.', 'وفي هذا التصميم كل القواعد متحققة: {c} من {b}، واليوم {d} من {D}.'],
@@ -11932,7 +12057,7 @@ function vvQuestions(p, c) {
       a += ' ' + (it.check === 'ok' && it.url ? t('va_novel_src', { h: esc(hostOf(it.url)) }) : it.check === 'no' ? t('va_novel_unv') : t('va_novel_unchecked'));
       add('novel', 'novelty', t('vq_novel'), a + `</p><p class="muted small">${t('va_novel_tip')}</p>`, ['discovery']);
     }
-  } else add('novel', 'novelty', t('vq_novel'), `<p>${t('va_novel_todo')}</p><div class="row-btns"><a class="btn small ghost" href="#discover">${icon('globe')}<span>${t('nav_discover')}</span></a></div>`, ['discovery'], true);
+  } else add('novel', 'novelty', t('vq_novel'), `<p>${t('va_novel_todo')}</p><div class="row-btns"><a class="btn small ghost" href="#similar">${icon('globe')}<span>${t('nav_similar')}</span></a></div>`, ['discovery'], true);
   // method
   const W = S.ws.weights, wl = listJoin(E.OBJECTIVES.filter(k => (W[k] || 0) > 0).map(k => t('vv_w', { k: t('obj_' + k), v: num(W[k], 0) })));
   const bad = uniqA(v.violations.map(x => x.code));
@@ -12384,7 +12509,7 @@ function permOk(need) {
 }
 
 /* pages */
-const ROUTE_PERM = { dashboard: 'projects', new: 'projects', graph: 'projects', gaps: 'projects', reconfig: 'projects', resilience: 'projects', pool: 'projects', viva: 'projects', planner: 'projects', report: 'projects', lab: 'projects', discover: 'discover', sustain: 'sustain' };
+const ROUTE_PERM = { dashboard: 'projects', new: 'projects', graph: 'projects', gaps: 'projects', reconfig: 'projects', resilience: 'projects', pool: 'projects', viva: 'projects', planner: 'projects', report: 'projects', lab: 'projects', discover: 'discover', similar: 'discover', sustain: 'sustain' };
 function adminTabs() {
   if (!isStaff()) return [];
   return ['resources', 'categories', 'projects', 'submissions', 'accounts', 'ai', 'quality'].filter(k =>
@@ -12410,7 +12535,7 @@ function noAccessHTML(r) {
 const ACT_PERM = {
   'rs-run': 'projects', 'rs-show': 'projects', 'rs-spare-add': 'projects', 'rs-spare-del': 'projects', 'rs-tab': 'projects', 'mg-pick': 'projects', 'mg-reset': 'projects', 'mg-apply': 'projects', 'po-run': 'projects', 'po-all': 'projects', 'vv-f': 'projects', 'vv-open': 'projects', 'vv-mark': 'projects', 'vv-reset': 'projects', 'vv-print': 'projects',
   'load-examples': 'projects', 'remove-examples': 'projects', 'open-example': 'projects', 'idea-start': 'projects', 'pj-dup': 'projects', 'pj-del': 'projects', 'pj-restore': 'projects',
-  'np-llm': 'ai', 'ai-parts': 'ai', 'aip-run': 'ai', 'aip-add': 'ai', 'dc-run': 'discover', 'dc-only': 'discover', 'nv-ai': 'discover', 'su-run': 'sustain', 'up-run': 'sustain', 'up-find': 'sustain', 'sd-make': 'sustain', 'up-local': 'sustain', 'up-mat': 'sustain', 'up-more': 'sustain',
+  'np-llm': 'ai', 'ai-parts': 'ai', 'aip-run': 'ai', 'aip-add': 'ai', 'dc-run': 'discover', 'dc-only': 'discover', 'fd-run': 'discover', 'fd-only': 'discover', 'fd-cancel': 'discover', 'fd-start': 'projects', 'fd-new': 'projects', 'nv-ai': 'discover', 'su-run': 'sustain', 'up-run': 'sustain', 'up-find': 'sustain', 'sd-make': 'sustain', 'up-local': 'sustain', 'up-mat': 'sustain', 'up-more': 'sustain',
   'sub-refresh': 'submissions', 'sub-open': ['submissions', 'projects'],
   'ideas-refresh': 'ideas_view', 'idea-save': 'ideas_review', 'idea-del': 'ideas_delete', 'idea-del-ok': 'ideas_delete', 'idp-save': 'student_page',
   'ideas-accounts': 'students', 'demo-student': 'students', 'acc-add': 'students', 'acc-create': 'students', 'acc-reset': 'students', 'acc-reset-ok': 'students',
@@ -12420,7 +12545,7 @@ const ACT_PERM = {
   'team-add': 'owner', 'team-create': 'owner', 'team-perms': 'owner', 'team-perms-ok': 'owner', 'team-status': 'owner', 'team-del': 'owner', 'team-del-ok': 'owner', 'pm-preset': 'owner'
 };
 const ON_PERM = { 'idea-status': 'ideas_review', 'idp-open': 'student_page', 'idp-signup': 'student_page', 'idp-role': 'student_page', 'acc-role': 'students', 'acc-status': 'students', 'res-status': 'catalog', 'csv-file': 'catalog', 'pm-perm': 'owner', 'pj-num': 'projects', 'po-p': 'projects' };
-const IN_PERM = { 'idea-reply': 'ideas_review', 'idp-msg': 'student_page', 'cat-name': 'catalog', 'pj-title': 'projects', 'mg-b': 'projects', 'mg-d': 'projects', 'po-b': 'projects' };
+const IN_PERM = { 'fd-q': 'discover', 'idea-reply': 'ideas_review', 'idp-msg': 'student_page', 'cat-name': 'catalog', 'pj-title': 'projects', 'mg-b': 'projects', 'mg-d': 'projects', 'po-b': 'projects' };
 
 /* ---------------- the supervisors page (the owner only) ---------------- */
 const teamState = () => S.ui.team || (S.ui.team = { list: null, loading: false, error: false });
