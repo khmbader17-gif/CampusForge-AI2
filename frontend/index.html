@@ -998,6 +998,16 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .fd-for{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 .fd-make{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-top:16px}
 .fd-make p{margin:0;flex:1 1 240px;color:var(--muted);font-size:14px}
+.fd-regions{border:0;padding:0;margin:12px 0 4px;min-width:0}
+.fd-regions legend{font-size:13px;color:var(--muted);font-weight:500;margin-bottom:8px;padding:0}
+.fd-chips{display:flex;flex-wrap:wrap;gap:8px}
+.fd-chip{position:relative;display:inline-flex}
+.fd-chip input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.fd-chip span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font-size:13.5px;line-height:1.3;cursor:pointer}
+.fd-chip input:checked+span{background:var(--cyan-bg);border-color:var(--cyan);font-weight:600}
+.fd-chip input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:2px}
+.fd-chip input:disabled+span{opacity:.6;cursor:default}
+.fd-where .chip>svg{width:12px;height:12px;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -9352,7 +9362,8 @@ Object.assign(L.S, {
   fd_label: ['Describe the idea', 'صف الفكرة'],
   fd_ph: ['For example: a phone app that shows which study rooms in the library are free right now, from small sensors on the doors.', 'مثال: تطبيق جوال يعرض القاعات الدراسية الفارغة في المكتبة الآن، من حساسات صغيرة على الأبواب.'],
   fd_hint: ['The description is all it needs: no name, no project and no category.', 'يكفي الوصف وحده، دون اسم أو مشروع أو تصنيف.'],
-  fd_run: ['Search the world', 'ابحث حول العالم'], fd_busy: ['Searching', 'جارٍ البحث'],
+  fd_region: ['Where to search', 'أين تبحث'],
+  fd_run: ['Search the world', 'ابحث حول العالم'], fd_run_in: ['Search in {r}', 'ابحث في {r}'], fd_busy: ['Searching', 'جارٍ البحث'],
   fd_empty: ['Describe any idea above, then press Search the world.', 'صف أي فكرة في الأعلى، ثم اضغط «ابحث حول العالم».'],
   fd_for: ['Results for', 'نتائج البحث عن'], fd_relation: ['Relation to your idea', 'العلاقة بفكرتك'],
   fd_disclaimer: ['These are similar works the search found. It is not a novelty or patentability assessment.', 'هذه أعمال مشابهة وجدها البحث، وليست تقييمًا للجِدّة أو لقابلية الحصول على براءة اختراع.'],
@@ -9362,15 +9373,20 @@ Object.assign(L.S, {
   sim_p: ['Similar work worldwide for the open project, how much of it each one covers, and the features none of them uses, checked by the engine on your project.', 'الأعمال المشابهة حول العالم للمشروع المفتوح، وما يغطيه كل منها من مشروعك، والميزات التي لا يستخدمها أيٌّ منها، ويفحصها المحرك على مشروعك.'],
   sim_free: ['Search for any idea', 'ابحث عن أي فكرة']
 });
-const findState = () => S.ui.find || (S.ui.find = { q: '', busy: false, ctrl: null, phase: null, msg: '', res: null, onlyOk: false, live: [], count: 0 });
+const findState = () => S.ui.find || (S.ui.find = { q: '', region: 'world', busy: false, ctrl: null, phase: null, msg: '', res: null, onlyOk: false, live: [], count: 0 });
 const FIND_ACTS = { run: 'fd-run', cancel: 'fd-cancel' }, FIND_CARD = { start: 'fd-start', rel: 'fd_relation' };
-/* the same module and rules as a project's discovery, about the idea itself: the whole world, every kind of source */
-function findPrompt(q) {
-  return DISCOVERY_PROMPT.replace('similar to the project below', 'similar to the idea below')
+/* the same module and rules as a project's discovery, about the idea itself: every kind of source, from the whole world or
+   only from the region chosen */
+function findPrompt(q, region) {
+  const where = REGION_EN[region] ? region : 'world';
+  let prompt = DISCOVERY_PROMPT.replace('similar to the project below', 'similar to the idea below')
     .replace('one sentence on how it relates to the project', 'one sentence on how it relates to the idea')
-    .replace('"capabilities":["capability ids from the list"],', '')
-    .replace('{REGION}', REGION_EN.world).replace('{TYPES}', DC_TYPES.join(', ')) + '\n\nIdea:\n"""\n' + q.slice(0, 4000) + '\n"""';
+    .replace('"capabilities":["capability ids from the list"],', '');
+  if (where !== 'world') prompt = prompt.replace('Prefer diversity across countries and source types, and include work from the Arab world when you know relevant items.',
+    'List only work from organisations based in ' + REGION_EN[where] + ', and prefer diversity across its countries and across source types. If you find fewer than three such items, list those and say in the note that little was found there.');
+  return prompt.replace('{REGION}', REGION_EN[where]).replace('{TYPES}', DC_TYPES.join(', ')) + '\n\nIdea:\n"""\n' + q.slice(0, 4000) + '\n"""';
 }
+const findRunLabel = region => (region && region !== 'world' && REGION_EN[region] ? t('fd_run_in', { r: t('dc_r_' + region) }) : t('fd_run'));
 function updateFindStatus() { const el = $('#fd-status'); if (el) el.innerHTML = dcStatusHTML(findState(), FIND_ACTS); }
 async function runFind() {
   const st = findState();
@@ -9398,11 +9414,12 @@ async function runFind() {
     updateFindStatus();
   };
   try {
-    const r = await askJSON(findPrompt(q), { tier: 'default', signal: st.ctrl ? st.ctrl.signal : null, onText });
+    const region = REGION_EN[st.region] ? st.region : 'world';
+    const r = await askJSON(findPrompt(q, region), { tier: 'default', signal: st.ctrl ? st.ctrl.signal : null, onText });
     const v = validateDiscovery(r.value);
     if (!v.items.length) throw { code: r.code || 'empty_result' };
     const chk = dcVerify(v.items, r), secs = Math.round((Date.now() - st.started) / 1000);
-    st.res = { ts: Date.now(), query: q.slice(0, 4000), items: v.items, themes: v.themes, note: v.note, source: liveSearch() ? 'claude-web' : 'claude-knowledge', partial: !!r.partial,
+    st.res = { ts: Date.now(), query: q.slice(0, 4000), region, items: v.items, themes: v.themes, note: v.note, source: liveSearch() ? 'claude-web' : 'claude-knowledge', partial: !!r.partial,
       checked: chk.checked, pages: chk.pages, verified: chk.ok };
     st.onlyOk = false;
     st.phase = r.partial ? 'partial' : 'done';
@@ -9421,14 +9438,15 @@ function pageDiscover() {
   const form = `<section class="panel fd-form"><h2><label for="fd-q">${t('fd_label')}</label></h2>
     <textarea id="fd-q" rows="5" dir="auto" maxlength="4000" data-in="fd-q" placeholder="${esc(t('fd_ph'))}">${esc(st.q || '')}</textarea>
     <p class="hint">${t('fd_hint')}</p>
-    <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('fd_busy')}</span></button>` : `<button class="btn primary" data-act="fd-run" ${unavailable ? 'disabled' : ''}>${icon('globe')}<span>${t('fd_run')}</span></button>`}</div>
+    <fieldset class="fd-regions"><legend>${t('fd_region')}</legend><div class="fd-chips">${DC_REGIONS.map(r => `<label class="fd-chip"><input type="radio" name="fd-region" value="${r}" data-on="fd-region" ${(st.region || 'world') === r ? 'checked' : ''} ${st.busy ? 'disabled' : ''}><span>${t('dc_r_' + r)}</span></label>`).join('')}</div></fieldset>
+    <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('fd_busy')}</span></button>` : `<button class="btn primary" data-act="fd-run" ${unavailable ? 'disabled' : ''}>${icon('globe')}<span>${findRunLabel(st.region)}</span></button>`}</div>
     ${unavailable ? `<p class="warnbox">${t(unavailableKey())}</p>` : ''}
     <p class="hint">${t(liveSearch() ? 'dc_note_live' : 'dc_note_knowledge')}</p><p class="hint">${t('dc_note_privacy')}</p></section>`;
   let results = `<div class="empty small"><p>${t('fd_empty')}</p></div>`, side = '';
   if (dc && dc.items && dc.items.length) {
     const okN = dc.items.filter(it => it.check === 'ok').length, only = !!st.onlyOk && dc.checked && okN > 0;
     side = dcSideHTML(dc, null);
-    results = `<p class="fd-for"><span class="muted">${t('fd_for')}:</span> <bdi>${esc(dc.query.length > 240 ? dc.query.slice(0, 240) + '…' : dc.query)}</bdi></p>
+    results = `<p class="fd-for"><span class="muted">${t('fd_for')}:</span> <bdi>${esc(dc.query.length > 240 ? dc.query.slice(0, 240) + '…' : dc.query)}</bdi>${dc.region && dc.region !== 'world' ? ` <span class="fd-where">${chip(icon('globe') + ' ' + t('dc_r_' + dc.region), 'cyan')}</span>` : ''}</p>
       <p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(dcCountries(dc), 0), d: fdate(dc.ts, true) })}</p>${dcVerifyHTML(dc, only, 'fd-only')}
       ${dc.note && dc.note[S.lang] ? `<p class="hint">${esc(dc.note[S.lang])}</p>` : ''}<p class="note">${t('fd_disclaimer')}</p>
       <div class="dc-list">${dc.items.map((it, i) => only && it.check !== 'ok' ? '' : dcCard(null, it, i, null, false, FIND_CARD)).join('')}</div>
@@ -9439,6 +9457,12 @@ function pageDiscover() {
 }
 PAGES.discover = pageDiscover;
 IN['fd-q'] = el => { findState().q = el.value; };
+ON['fd-region'] = el => {
+  if (!REGION_EN[el.value]) return;
+  findState().region = el.value;
+  const b = $('[data-act="fd-run"] span');   /* the button says where it searches; no redraw, so the choice keeps its focus */
+  if (b) b.textContent = findRunLabel(el.value);
+};
 ACT['fd-run'] = () => { runFind(); };
 ACT['fd-cancel'] = () => { const st = findState(); if (st.ctrl) st.ctrl.abort(); };
 ACT['fd-only'] = () => { const st = findState(); st.onlyOk = !st.onlyOk; render(); };
@@ -12544,7 +12568,7 @@ const ACT_PERM = {
   'csv-open': 'catalog', 'cat-add': 'catalog', 'cat-del': 'catalog',
   'team-add': 'owner', 'team-create': 'owner', 'team-perms': 'owner', 'team-perms-ok': 'owner', 'team-status': 'owner', 'team-del': 'owner', 'team-del-ok': 'owner', 'pm-preset': 'owner'
 };
-const ON_PERM = { 'idea-status': 'ideas_review', 'idp-open': 'student_page', 'idp-signup': 'student_page', 'idp-role': 'student_page', 'acc-role': 'students', 'acc-status': 'students', 'res-status': 'catalog', 'csv-file': 'catalog', 'pm-perm': 'owner', 'pj-num': 'projects', 'po-p': 'projects' };
+const ON_PERM = { 'fd-region': 'discover', 'idea-status': 'ideas_review', 'idp-open': 'student_page', 'idp-signup': 'student_page', 'idp-role': 'student_page', 'acc-role': 'students', 'acc-status': 'students', 'res-status': 'catalog', 'csv-file': 'catalog', 'pm-perm': 'owner', 'pj-num': 'projects', 'po-p': 'projects' };
 const IN_PERM = { 'fd-q': 'discover', 'idea-reply': 'ideas_review', 'idp-msg': 'student_page', 'cat-name': 'catalog', 'pj-title': 'projects', 'mg-b': 'projects', 'mg-d': 'projects', 'po-b': 'projects' };
 
 /* ---------------- the supervisors page (the owner only) ---------------- */
