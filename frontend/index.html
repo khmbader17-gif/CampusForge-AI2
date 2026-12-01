@@ -8269,6 +8269,8 @@ ACT['open-example'] = el => {
 function isDark() { return S.theme === 'dark' || (S.theme === 'system' && mm('(prefers-color-scheme: dark)')); }
 function applyTheme() { const h = document.documentElement; if (S.theme === 'system') h.removeAttribute('data-theme'); else h.setAttribute('data-theme', S.theme); }
 const langSeg = () => `<div class="seg small" role="group" aria-label="${t('language')}"><button data-act="lang" data-v="en" aria-pressed="${S.lang === 'en'}" lang="en">EN</button><button data-act="lang" data-v="ar" aria-pressed="${S.lang === 'ar'}" lang="ar">عربي</button></div>`;
+/* pages that work without a project: Global discovery searches any idea, and the Sustainability Studio works on items */
+const NO_PROJECT_BAR = { discover: true, sustain: true };
 function projectSelect() {
   const p = activeP(), list = projectList();
   const opt = x => `<option value="${esc(x.id)}" ${p && x.id === p.id ? 'selected' : ''}>${esc(tx(x.title))}</option>`;
@@ -8283,7 +8285,7 @@ function shellHTML(content) {
   <header class="topbar">
     <button class="icon-btn menu-btn" data-act="menu" aria-label="${t('menu')}" aria-expanded="${S.ui.menu}">${icon('menu')}</button>
     <a class="brand" href="#home">${logoSVG()}<span>CampusForge AI</span></a>
-    ${can('projects') && S.route !== 'discover' ? projectSelect() : ''}
+    ${can('projects') && !NO_PROJECT_BAR[S.route] ? projectSelect() : ''}
     <span class="grow"></span>
     ${storageChip()}
     ${langSeg()}
