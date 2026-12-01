@@ -1035,6 +1035,10 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .fi-prev .fi-card{background:var(--panel)}
 .fi-copy-box{width:100%;min-height:260px;font:inherit;line-height:1.55;resize:vertical}
 @media (max-width:640px){.fi-card{padding:14px}.fi-card h3{font-size:16.5px}.fi-pitch{font-size:15px}}
+/* the university or college picker (New project and the students' sign-up) */
+.inst-field select,.auth-card .field select{width:100%}
+.inst-field input:not([hidden]),.auth-card .field select+input:not([hidden]){margin-top:2px}
+.inst-field [hidden],.auth-card [hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -1052,6 +1056,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TXT = {
     en: { signIn: 'Sign in', register: 'Create an account', name: 'Full name', institution: 'University or institution', email: 'Email', password: 'Password',
+      instChoose: 'Choose your university or college', instOther: 'Other (type its name)', instOtherPh: 'Name of your university or institution',
       signInBtn: 'Sign in', registerBtn: 'Create account', noAccount: 'New here?', haveAccount: 'Already have an account?', domains: 'Use your email at: {d}',
       pending: 'Account created. An administrator needs to approve it before you can sign in.', pwShort: 'Use at least 8 characters for the password.',
       portal: 'Student portal', portalRegister: 'Create a student account', portalLede: 'Sign in to write your project idea and send it to your supervisor.',
@@ -1078,6 +1083,7 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         err: { bad_title: 'Write a title of at least 3 characters.', bad_description: 'Write a description of at least 20 characters.', ideas_closed: 'Ideas are not being accepted right now.',
           too_many_ideas: 'You have sent many ideas today. Try again tomorrow.' } } },
     ar: { signIn: 'تسجيل الدخول', register: 'إنشاء حساب', name: 'الاسم الكامل', institution: 'الجامعة أو المؤسسة', email: 'البريد الإلكتروني', password: 'كلمة المرور',
+      instChoose: 'اختر جامعتك أو كليتك', instOther: 'أخرى (اكتب اسمها)', instOtherPh: 'اسم جامعتك أو مؤسستك',
       signInBtn: 'دخول', registerBtn: 'إنشاء الحساب', noAccount: 'مستخدم جديد؟', haveAccount: 'لديك حساب؟', domains: 'استخدم بريدك في: {d}',
       pending: 'أُنشئ الحساب، ويحتاج إلى موافقة المسؤول قبل تسجيل الدخول.', pwShort: 'استخدم 8 أحرف على الأقل لكلمة المرور.',
       portal: 'بوابة الطلاب', portalRegister: 'إنشاء حساب طالب', portalLede: 'سجّل الدخول لتكتب فكرة مشروعك وترسلها إلى المشرف.',
@@ -1133,6 +1139,11 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
     if (portal) document.title = T.portal + ' | CampusForge AI';
     if (staff) document.title = T.staffTitle + ' | CampusForge AI';
     const field = (n, label, type, ac) => `<label class="field"><span>${label}</span><input name="${n}" type="${type}" autocomplete="${ac}" ${type === 'email' || type === 'password' ? 'dir="ltr"' : ''} required></label>`;
+    /* the university or college: one of the list in institutions.js, or another typed in under Other */
+    const INS = window.CF_INSTITUTIONS;
+    const instField = () => (!INS ? field('institution', T.institution, 'text', 'organization')
+      : `<div class="field"><label for="auth-inst">${T.institution}</label><select id="auth-inst" name="institution_pick"><option value="">${T.instChoose}</option>${INS.groups.map(g => `<optgroup label="${esc(g[L])}">${INS.list.filter(x => x.group === g.id).map(x => `<option value="${x.id}">${esc(x[L])}</option>`).join('')}</optgroup>`).join('')}<option value="other">${T.instOther}</option></select>
+        <input name="institution_other" type="text" autocomplete="organization" maxlength="160" placeholder="${esc(T.instOtherPh)}" aria-label="${esc(T.instOtherPh)}" hidden></div>`);
     root.innerHTML = `<div class="auth-wrap"><div class="auth-card">
       <div class="auth-top"><span class="brand">${LOGO}<span>CampusForge AI</span></span>
       <button class="btn small ghost" id="auth-lang" type="button">${L === 'ar' ? 'English' : 'عربي'}</button></div>
@@ -1140,23 +1151,26 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
       <h1>${staff ? T.staffTitle : portal ? (mode === 'register' ? T.portalRegister : T.portal) : (mode === 'register' ? T.register : T.signIn)}</h1>
       ${staff ? `<p class="auth-lede">${T.staffLede}</p>` : portal ? `<p class="auth-lede">${T.portalLede}</p>` : ''}
       ${H().demo ? `<p class="st-demo" role="note">${staff ? T.staffDemo : T.demoNote}</p>` : ''}
-      <form id="auth-form" novalidate>${mode === 'register' ? field('name', T.name, 'text', 'name') + field('institution', T.institution, 'text', 'organization') : ''}${field('email', T.email, 'email', 'email')}${field('password', T.password, 'password', mode === 'register' ? 'new-password' : 'current-password')}
+      <form id="auth-form" novalidate>${mode === 'register' ? field('name', T.name, 'text', 'name') + instField() : ''}${field('email', T.email, 'email', 'email')}${field('password', T.password, 'password', mode === 'register' ? 'new-password' : 'current-password')}
         <p class="form-err" id="auth-err" role="alert"></p><button class="btn primary lg" type="submit">${mode === 'register' ? T.registerBtn : T.signInBtn}</button></form>
       ${staff ? `<p class="auth-switch"><a class="linkish" href="${esc(H().appHref || '/')}">${T.staffBack}</a></p>` : c.allowSignup ? `<p class="auth-switch">${mode === 'register' ? T.haveAccount : T.noAccount} <button class="linkish" id="auth-mode" type="button">${mode === 'register' ? T.signInBtn : T.registerBtn}</button></p>` : portal ? `<p class="auth-switch">${T.askAccount}</p>` : ''}
       ${mode === 'register' && c.allowedDomains && c.allowedDomains.length ? `<p class="hint">${esc(T.domains.replace('{d}', c.allowedDomains.join(', ')))}</p>` : ''}
     </div></div>`;
     document.getElementById('auth-lang').addEventListener('click', () => { switchLang(); renderAuth(mode, variant); });
+    const pick = document.getElementById('auth-inst');
+    if (pick) pick.addEventListener('change', () => { const o = pick.form.querySelector('[name="institution_other"]'); o.hidden = pick.value !== 'other'; if (!o.hidden) o.focus(); });
     const sw = document.getElementById('auth-mode');
     if (sw) sw.addEventListener('click', () => renderAuth(mode === 'register' ? 'signin' : 'register'));
     document.getElementById('auth-form').addEventListener('submit', async ev => {
       ev.preventDefault();
       const f = n => { const el = ev.target.querySelector('[name="' + n + '"]'); return el ? el.value.trim() : ''; };
+      const chosen = INS && INS.byId(f('institution_pick')), inst = chosen ? chosen[L] : f('institution_pick') === 'other' ? f('institution_other') : f('institution');
       const err = document.getElementById('auth-err'), btn = ev.target.querySelector('button[type="submit"]');
       const pw = ev.target.querySelector('[name="password"]').value;
       if (mode === 'register' && pw.length < 8) { err.textContent = T.pwShort; return; }
       btn.disabled = true; err.textContent = '';
       try {
-        const r = mode === 'register' ? await H().api('POST', '/api/auth/register', { name: f('name'), institution: f('institution'), email: f('email'), password: pw })
+        const r = mode === 'register' ? await H().api('POST', '/api/auth/register', { name: f('name'), institution: inst, email: f('email'), password: pw })
           : await H().api('POST', '/api/auth/login', staff ? { email: f('email'), password: pw, staff: true } : { email: f('email'), password: pw });
         if (r && r.pending) { err.className = 'form-err auth-ok'; err.textContent = T.pending; btn.disabled = false; return; }
         if (staff) { location.replace((H().appHref || '/') + '#dashboard'); return; }
@@ -3080,6 +3094,84 @@ rp_h_novelty:['New feature added after discovery: “{f}” (project cost {c}).'
   root.CF_DATA = { TAGS, CATEGORIES, DOMAINS, CATALOG, PROJECTS, HERO, USERS, LEXICON, EXAMPLES, EXAMPLES_SET, CATALOG_VERSION, V2_KEYS };
   if (typeof module === 'object' && module.exports) module.exports = root.CF_DATA;
 }(typeof globalThis !== 'undefined' ? globalThis : this));
+
+/* =====================================================================
+   Universities and colleges in Oman, for the "University or institution"
+   fields (New project and the students' sign-up): 42 choices, with the
+   University of Technology and Applied Sciences listed by its 11
+   branches. A choice is stored as its name in the language of the page;
+   label() shows a stored name in the other language too, and anything
+   not on the list is typed in under "Other".
+   Sources: the institutions' own sites, the UTAS overview (11 branches),
+   the list of universities and colleges in Oman, December 2026.
+   ===================================================================== */
+(function () {
+  'use strict';
+  const UTAS = ['University of Technology and Applied Sciences', 'جامعة التقنية والعلوم التطبيقية'];
+  const branch = (id, en, ar) => ['utas-' + id, UTAS[0] + ' – ' + en, UTAS[1] + ' – ' + ar];
+  const GROUPS = [
+    ['public_uni', 'Public universities', 'الجامعات الحكومية', [
+      ['squ', 'Sultan Qaboos University', 'جامعة السلطان قابوس'],
+      branch('muscat', 'Muscat', 'مسقط'), branch('suhar', 'Suhar', 'صحار'), branch('nizwa', 'Nizwa', 'نزوى'), branch('salalah', 'Salalah', 'صلالة'),
+      branch('sur', 'Sur', 'صور'), branch('ibri', 'Ibri', 'عبري'), branch('ibra', 'Ibra', 'إبراء'), branch('rustaq', 'Rustaq', 'الرستاق'),
+      branch('musanaa', 'Al Musanaa', 'المصنعة'), branch('shinas', 'Shinas', 'شناص'), branch('musandam', 'Musandam', 'مسندم')
+    ]],
+    ['public_col', 'Public colleges and academies', 'الكليات والأكاديميات الحكومية', [
+      ['mtc', 'Military Technological College', 'الكلية العسكرية التقنية'],
+      ['ochs', 'Oman College of Health Sciences', 'كلية عمان للعلوم الصحية'],
+      ['cbfs', 'College of Banking and Financial Studies', 'كلية الدراسات المصرفية والمالية'],
+      ['otc', 'Oman Tourism College', 'كلية عمان للسياحة'],
+      ['css', 'College of Sharia Sciences', 'كلية العلوم الشرعية'],
+      ['sqaps', 'Sultan Qaboos Academy for Police Sciences', 'أكاديمية السلطان قابوس لعلوم الشرطة']
+    ]],
+    ['private_uni', 'Private universities', 'الجامعات الخاصة', [
+      ['nu', 'National University of Science and Technology', 'الجامعة الوطنية للعلوم والتكنولوجيا'],
+      ['unizwa', 'University of Nizwa', 'جامعة نزوى'],
+      ['su', 'Sohar University', 'جامعة صحار'],
+      ['du', 'Dhofar University', 'جامعة ظفار'],
+      ['asu', 'A’Sharqiyah University', 'جامعة الشرقية'],
+      ['uob', 'University of Buraimi', 'جامعة البريمي'],
+      ['gutech', 'German University of Technology in Oman', 'الجامعة الألمانية للتكنولوجيا في عُمان'],
+      ['mu', 'Muscat University', 'جامعة مسقط'],
+      ['aou', 'Arab Open University – Oman', 'الجامعة العربية المفتوحة – فرع سلطنة عُمان']
+    ]],
+    ['private_col', 'Private colleges', 'الكليات الخاصة', [
+      ['majan', 'Majan University College', 'كلية مجان الجامعية'],
+      ['mec', 'Middle East College', 'كلية الشرق الأوسط'],
+      ['mcbs', 'Modern College of Business and Science', 'الكلية الحديثة للتجارة والعلوم'],
+      ['gulf', 'Gulf College', 'كلية الخليج'],
+      ['mc', 'Muscat College', 'كلية مسقط'],
+      ['ocmt', 'Oman College of Management and Technology', 'كلية عمان للإدارة والتكنولوجيا'],
+      ['mazoon', 'Mazoon College', 'كلية مزون'],
+      ['icem', 'International College of Engineering and Management', 'الكلية الدولية للهندسة والإدارة'],
+      ['scd', 'Scientific College of Design', 'الكلية العلمية للتصميم'],
+      ['gcet', 'Global College of Engineering and Technology', 'الكلية العالمية للهندسة والتكنولوجيا'],
+      ['zcw', 'Al-Zahra College for Women', 'كلية الزهراء للبنات'],
+      ['bayan', 'Bayan College', 'كلية البيان'],
+      ['odc', 'Oman Dental College', 'كلية عمان لطب الأسنان'],
+      ['suc', 'Sur University College', 'كلية صور الجامعية'],
+      ['buc', 'Al Buraimi University College', 'كلية البريمي الجامعية']
+    ]]
+  ];
+  const list = [], groups = [];
+  for (const [gid, gen, gar, items] of GROUPS) {
+    groups.push({ id: gid, en: gen, ar: gar });
+    for (const [id, en, ar] of items) list.push({ id, en, ar, group: gid });
+  }
+  /* names match without regard to case, Arabic diacritics and tatweel, the kind of dash or extra spaces */
+  const norm = s => String(s == null ? '' : s).normalize('NFKC').toLowerCase().replace(/[ً-ْـ]/g, '')
+    .replace(/[’'`]/g, '').replace(/\s*[–—-]\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+  const byName = new Map();
+  for (const x of list) { byName.set(norm(x.en), x); byName.set(norm(x.ar), x); }
+  const api = {
+    list, groups,
+    byId: id => list.find(x => x.id === id) || null,
+    find: s => byName.get(norm(s)) || null,
+    label: (s, lang) => { const x = byName.get(norm(s)); return x ? x[lang === 'ar' ? 'ar' : 'en'] : String(s == null ? '' : s); }
+  };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.CF_INSTITUTIONS = api;
+}());
 </script>
 <script>/* =====================================================================
    FGAR Engine — Functional Gap & Adaptive Reconfiguration
@@ -8735,7 +8827,7 @@ function reportDocHTML(p) {
     <h2>${t('rp_s1')}</h2><p>${esc(tx(p.description) || '')}</p>
     <div class="rp-grid"><div><b>${esc(domLabel(p.domain))}</b><span>${t('np_domain')}</span></div><div><b>${omr(p.budget)}</b><span>${t('np_budget')}</span></div><div><b>${ndays(p.deadlineDays)}</b><span>${t('pl_deadline')}</span></div><div><b class="${v.valid ? 'ok' : 'gap'}">${v.valid ? t('valid') : t('needs_attention')}</b><span>${t('status')}</span></div></div>
     <p>${t('rp_counts', { f: num(p.functions.length, 0), m: num(p.functions.filter(f => f.mandatory).length, 0), c: num(p.components.length, 0), r: num(r.graph.memberIds.length, 0) })}</p>
-    ${p.institution || p.country ? `<p class="rp-meta">${esc(p.institution || '')}${p.institution && p.country ? ', ' : ''}${p.country ? esc(countryName(p.country)) : ''}</p>` : ''}<h2>${t('rp_s2')}</h2><div class="rp-graph">${svg}</div><p class="rp-meta">${t('rp_graph_note')}</p>
+    ${p.institution || p.country ? `<p class="rp-meta">${esc(instLabel(p.institution || ''))}${p.institution && p.country ? ', ' : ''}${p.country ? esc(countryName(p.country)) : ''}</p>` : ''}<h2>${t('rp_s2')}</h2><div class="rp-graph">${svg}</div><p class="rp-meta">${t('rp_graph_note')}</p>
     <h2>${t('rp_s3')}</h2>
     <table><thead><tr><th>${t('function')}</th><th>${t('status')}</th><th>${t('reason')}</th></tr></thead><tbody>${rep.fns.map(f => `<tr><td>${esc(fnLabel(p, f.id))}${f.mandatory ? '' : ' (' + t('optional') + ')'}</td><td>${rpTag(stLabel(f.state), FN_KIND[f.state])}</td><td>${reasonText(p, r.analysis.states.get('F:' + f.id))}</td></tr>`).join('')}</tbody></table>
     <h2>${t('rp_s4')}</h2>
@@ -9114,11 +9206,37 @@ function countrySelect(val, act) {
   const list = ISO.map(c => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], S.lang));
   return `<select data-on="${act}"><option value="">${t('np_country_none')}</option>${list.map(([c, n]) => `<option value="${c}" ${val === c ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
 }
+/* the university or college: one of Oman's 42 (institutions.js), or any other typed in under Other */
+const INST = () => window.CF_INSTITUTIONS || null;
+Object.assign(L.S, {
+  np_inst_choose: ['Choose your university or college', 'اختر جامعتك أو كليتك'],
+  np_inst_other: ['Other (type its name)', 'أخرى (اكتب اسمها)'],
+  np_inst_other_ph: ['Name of your university or institution', 'اسم جامعتك أو مؤسستك']
+});
+/* a stored name, shown in the language of the page when it is one of the list */
+const instLabel = s => (INST() ? INST().label(s, S.lang) : String(s || ''));
+function instOptions(cur) {
+  const I = INST(), lang = S.lang === 'ar' ? 'ar' : 'en';
+  return `<option value="" ${cur ? '' : 'selected'}>${t('np_inst_choose')}</option>${I.groups.map(g => `<optgroup label="${esc(g[lang])}">${I.list.filter(x => x.group === g.id).map(x => `<option value="${x.id}" ${cur === x.id ? 'selected' : ''}>${esc(x[lang])}</option>`).join('')}</optgroup>`).join('')}<option value="other" ${cur === 'other' ? 'selected' : ''}>${t('np_inst_other')}</option>`;
+}
 function intlFields(np) {
-  return `<label class="field"><span>${t('np_institution')}</span><input type="text" data-in="np" data-k="institution" value="${esc(np.institution || '')}" maxlength="120" placeholder="${esc(t('np_inst_ph'))}"></label>
+  const I = INST(), known = I && np.institution ? I.find(np.institution) : null, other = !known && (!!np.instOther || !!np.institution);
+  const inst = I ? `<div class="field inst-field"><label for="np-inst">${t('np_institution')}</label><select id="np-inst" data-on="np-inst">${instOptions(known ? known.id : other ? 'other' : '')}</select>
+      <input id="np-inst-other" type="text" data-in="np" data-k="institution" value="${esc(other ? np.institution || '' : '')}" maxlength="120" placeholder="${esc(t('np_inst_other_ph'))}" aria-label="${esc(t('np_inst_other_ph'))}" ${other ? '' : 'hidden'}></div>`
+    : `<label class="field"><span>${t('np_institution')}</span><input type="text" data-in="np" data-k="institution" value="${esc(np.institution || '')}" maxlength="120" placeholder="${esc(t('np_inst_ph'))}"></label>`;
+  return inst + `
     <label class="field"><span>${t('np_country')}</span>${countrySelect(np.country || '', 'np-country')}</label>`;
 }
 ON['np-country'] = el => { S.ui.np.country = el.value; syncDraft(); };
+ON['np-inst'] = el => {
+  const I = INST(), np = S.ui.np, x = I && I.byId(el.value), box = $('#np-inst-other');
+  np.instOther = el.value === 'other';
+  np.institution = x ? x[S.lang === 'ar' ? 'ar' : 'en'] : np.instOther && box ? box.value.trim() : '';
+  if (box) { box.hidden = !np.instOther; if (np.instOther) box.focus(); }
+  /* every institution on the list is in Oman */
+  if (x && !np.country) { np.country = 'OM'; const c = $('[data-on="np-country"]'); if (c) c.value = 'OM'; }
+  syncDraft();
+};
 
 /* ---------- robust Claude calls: streaming progress, salvage of cut-short answers ---------- */
 function salvageItems(text) {
@@ -10054,7 +10172,7 @@ function submissionsTabHTML() {
     rows.sort((a, b) => (b.e.submittedAt || 0) - (a.e.submittedAt || 0));
     body = rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('sub_student')}</th><th>${t('sub_project')}</th><th>${t('status')}</th><th>${t('cost')}</th><th>${t('obj_coverage')}</th><th>${t('k_gaps')}</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
       <td><b><bdi>${esc(s.names[r.uid] || t('unknown_person'))}</bdi></b><small class="d-block muted">${t('submitted_at', { d: fdate(r.e.submittedAt || Date.now(), true) })}</small></td>
-      <td>${esc(tx(r.e.title || {}))}<small class="d-block muted">${[r.e.institution ? esc(r.e.institution) : '', r.e.country ? flagOf(r.e.country) + ' ' + esc(countryName(r.e.country)) : '', r.e.sample ? t('sample_tag') : ''].filter(Boolean).join(', ')}</small></td>
+      <td>${esc(tx(r.e.title || {}))}<small class="d-block muted">${[r.e.institution ? esc(instLabel(r.e.institution)) : '', r.e.country ? flagOf(r.e.country) + ' ' + esc(countryName(r.e.country)) : '', r.e.sample ? t('sample_tag') : ''].filter(Boolean).join(', ')}</small></td>
       <td>${r.e.valid ? chip(t('valid'), 'ok') : chip(t('needs_attention'), 'gap')}${r.e.serverCheck && !r.e.serverCheck.error ? ' ' + chip(t(r.e.serverCheck.valid ? 'srv_ok' : 'srv_bad'), r.e.serverCheck.valid ? 'ok' : 'gap') : ''}</td><td>${omr(r.e.cost)}<small class="d-block muted">${t('of_budget', { b: omr(r.e.budget) })}</small></td>
       <td>${pct(r.e.coverage)}</td><td>${chip(num(r.e.unresolved || 0, 0), r.e.unresolved ? 'gap' : 'ok')}</td>
       <td class="act">${r.e.project ? `<button class="btn small ghost" data-act="sub-open" data-u="${esc(r.uid)}" data-p="${esc(r.pid)}">${t('sub_open')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="hint">${t('sub_none')}</p>`;
@@ -10155,7 +10273,7 @@ function accountsTabHTML() {
   const demo = demoMode(), owner = isOwner(), roles = accountRoles();
   return `<p class="hint">${t(!owner ? 'acc_note_sup' : demo ? 'acc_note_demo' : 'acc_note')}</p><div class="row-btns"><button class="btn small primary" data-act="acc-add">${icon('plus')}<span>${t('acc_add')}</span></button></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>${t('name')}</th><th>${t('acc_email')}</th><th>${t('role')}</th><th>${t('status')}</th><th>${t('acc_last')}</th><th></th></tr></thead><tbody>
-    ${a.users.map(u => `<tr><td><bdi>${esc(u.name)}</bdi>${u.institution ? `<small class="d-block muted">${esc(u.institution)}</small>` : ''}</td><td dir="ltr">${esc(u.email)}</td><td>${roles.length > 1 && roles.indexOf(u.role) >= 0 ? sel(u, 'role', roles) : t('urole_' + u.role)}</td><td>${sel(u, 'status', ['active', 'pending', 'suspended'])}</td><td>${u.lastLogin ? fdate(Date.parse(u.lastLogin), true) : '–'}</td>
+    ${a.users.map(u => `<tr><td><bdi>${esc(u.name)}</bdi>${u.institution ? `<small class="d-block muted">${esc(instLabel(u.institution))}</small>` : ''}</td><td dir="ltr">${esc(u.email)}</td><td>${roles.length > 1 && roles.indexOf(u.role) >= 0 ? sel(u, 'role', roles) : t('urole_' + u.role)}</td><td>${sel(u, 'status', ['active', 'pending', 'suspended'])}</td><td>${u.lastLogin ? fdate(Date.parse(u.lastLogin), true) : '–'}</td>
       <td class="act">${owner && u.role === 'supervisor' ? `<button class="icon-btn" data-act="team-perms" data-id="${esc(u.id)}" aria-label="${t('acc_perms')}: ${esc(u.name)}" title="${t('acc_perms')}">${icon('lock')}</button>` : ''}<button class="icon-btn" data-act="acc-reset" data-id="${esc(u.id)}" aria-label="${t('acc_reset')}: ${esc(u.name)}" title="${t('acc_reset')}">${icon('key')}</button>${demo && owner ? `<button class="icon-btn" data-act="acc-del" data-id="${esc(u.id)}" aria-label="${t('acc_del')}: ${esc(u.name)}" title="${t('acc_del')}">${icon('trash')}</button>` : ''}</td></tr>`).join('')}
     </tbody></table></div>${a.users.length ? '' : `<p class="hint">${t('acc_none')}</p>`}`;
 }
@@ -12536,7 +12654,7 @@ function ideaCardHTML(it, s) {
   const ed = s.edit[it.id] || {}, st = ed.status || it.status, reply = ed.reply !== undefined ? ed.reply : (it.reply || ''), a = it.author || {};
   const long = it.description.length > 700, open = !!s.more[it.id];
   const fresh = !!(s.fresh && s.fresh[it.id] && Date.now() - s.fresh[it.id] < IDEAS_LIVE.fresh);
-  const who = [a.name ? '<bdi>' + esc(a.name) + '</bdi>' : esc(t('id_unknown')), a.email ? `<span dir="ltr">${esc(a.email)}</span>` : '', a.institution ? '<bdi>' + esc(a.institution) + '</bdi>' : ''].filter(Boolean).join(' · ');
+  const who = [a.name ? '<bdi>' + esc(a.name) + '</bdi>' : esc(t('id_unknown')), a.email ? `<span dir="ltr">${esc(a.email)}</span>` : '', a.institution ? '<bdi>' + esc(instLabel(a.institution)) + '</bdi>' : ''].filter(Boolean).join(' · ');
   return `<article class="id-card${fresh ? ' id-fresh' : ''}" id="idea-${esc(it.id)}" data-status="${esc(it.status)}"><header><div class="id-h"><h3><bdi>${esc(it.title)}</bdi></h3>
       <p class="id-who">${who}</p><p class="id-when">${t('id_sent', { d: fdate(it.createdAt, true) })}${it.reviewedAt ? ' · ' + t('id_reviewed', { d: fdate(it.reviewedAt, true) }) : ''}</p></div>
       <div class="id-chips">${fresh ? chip(t('id_just'), 'cyan') : ''}${chip(t('idst_' + it.status), IDEA_TONE[it.status] || 'info')}</div></header>
