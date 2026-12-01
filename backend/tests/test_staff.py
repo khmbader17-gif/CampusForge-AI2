@@ -82,7 +82,7 @@ def test_the_permission_catalogue():
 
 def test_a_supervisor_without_permissions_reaches_nothing(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
-    monkeypatch.setattr(ai, "stream_answer", lambda prompt, tier, purpose, on_usage, images=None: iter(['{"ok": true}']))
+    monkeypatch.setattr(ai, "stream_answer", lambda prompt, tier, purpose, on_usage, images=None, **kw: iter(['{"ok": true}']))
     with TestClient(app) as admin, TestClient(app) as sup, TestClient(app) as st:
         as_admin(admin)
         student = new_idea_student(st)
@@ -115,7 +115,7 @@ def test_a_supervisor_without_permissions_reaches_nothing(monkeypatch):
 
 def test_each_permission_opens_its_own_part(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
-    monkeypatch.setattr(ai, "stream_answer", lambda prompt, tier, purpose, on_usage, images=None: iter(['{"ok": true}']))
+    monkeypatch.setattr(ai, "stream_answer", lambda prompt, tier, purpose, on_usage, images=None, **kw: iter(['{"ok": true}']))
     with TestClient(app) as admin, TestClient(app) as sup, TestClient(app) as st, TestClient(app) as full:
         as_admin(admin)
         student = new_idea_student(st)

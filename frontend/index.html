@@ -1008,6 +1008,33 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .fd-chip input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:2px}
 .fd-chip input:disabled+span{opacity:.6;cursor:default}
 .fd-where .chip>svg{width:12px;height:12px;vertical-align:-2px}
+/* global discovery: real search only, and the new idea after it */
+.fd-web p{margin:0}
+.fd-web .row-btns{margin-top:10px}
+.fd-works-h{margin:22px 0 8px;font-size:18px}
+.fi-panel{border-color:var(--cyan);box-shadow:inset 4px 0 0 var(--cyan)}
+[dir="rtl"] .fi-panel{box-shadow:inset -4px 0 0 var(--cyan)}
+.fi-head{display:flex;gap:12px;align-items:flex-start}
+.fi-head>.ic{width:22px;height:22px;flex:none;margin-top:4px;color:var(--cyan)}
+.fi-head h2{margin:0}
+.fi-head p{margin:4px 0 0}
+.fi-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:12px;min-width:0;overflow-wrap:anywhere}
+.fi-card.latest{border-color:var(--cyan)}
+.fi-card header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.fi-card h3{margin:0;font-size:18px;line-height:1.4}
+.fi-card .tags{margin:0}
+.fi-card .chip>svg{width:12px;height:12px;vertical-align:-2px}
+.fi-pitch{margin:10px 0 4px;font-size:15.5px;line-height:1.65}
+.fi-sec h4{margin:14px 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.fi-sec p{margin:0;line-height:1.6}
+.fi-sec ul,.fi-sec ol{margin:0;padding-inline-start:22px;line-height:1.6}
+.fi-sec li{margin:3px 0}
+.fi-card footer{margin-top:14px}
+.fi-prev{margin-top:14px}
+.fi-prev>summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--muted);padding:6px 0}
+.fi-prev .fi-card{background:var(--panel)}
+.fi-copy-box{width:100%;min-height:260px;font:inherit;line-height:1.55;resize:vertical}
+@media (max-width:640px){.fi-card{padding:14px}.fi-card h3{font-size:16.5px}.fi-pitch{font-size:15px}}
 </style>
 </head>
 <body>
@@ -1354,11 +1381,11 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
   function sampleCap() {
     async function stream(input, opts) {
       const prompt = typeof input === 'string' ? input : JSON.stringify(input);
-      const purpose = /Global Discovery module/.test(prompt) ? 'discovery' : /purchasable components/.test(prompt) ? 'parts' : /Project Parser/.test(prompt) ? 'extract' : /Inspiration finder/.test(prompt) ? 'inspire' : /Sustainability Studio/.test(prompt) ? 'sustain' : /Novelty module/.test(prompt) ? 'novelty' : 'generic';
+      const purpose = /Global Discovery module/.test(prompt) ? 'discovery' : /purchasable components/.test(prompt) ? 'parts' : /Project Parser/.test(prompt) ? 'extract' : /Inspiration finder/.test(prompt) ? 'inspire' : /Sustainability Studio/.test(prompt) ? 'sustain' : /Novelty module/.test(prompt) ? 'novelty' : /New Idea module/.test(prompt) ? 'idea' : 'generic';
       let images;
       if (opts.images && opts.images.length) { images = []; for (const b of opts.images.slice(0, 6)) images.push({ media_type: /^image\/(jpeg|png|gif|webp)$/.test(b.type) ? b.type : 'image/jpeg', data: await toB64(b) }); }
       let res, text = '';
-      try { res = await fetch('/api/ai/json', { method: 'POST', headers: H, credentials: 'same-origin', body: JSON.stringify({ prompt, tier: opts.modelTier || 'default', purpose, images }), signal: opts.signal }); }
+      try { res = await fetch('/api/ai/json', { method: 'POST', headers: H, credentials: 'same-origin', body: JSON.stringify({ prompt, tier: opts.modelTier || 'default', purpose, images, require_web: !!opts.requireWeb }), signal: opts.signal }); }
       catch (e) { const err = new Error('network'); err.code = opts.signal && opts.signal.aborted ? 'cancelled' : 'network'; err.text = ''; throw err; }
       if (!res.ok) {
         let d = null; try { d = await res.json(); } catch (e) { /* not json */ }
@@ -9123,7 +9150,10 @@ async function askJSON(prompt, o) {
   if (!sample || S.caps.sampleHidden) throw { code: 'unavailable' };
   let found = null;
   const opts = { modelTier: o.tier || 'default', cache: false };
-  if (window.CF_LOCAL || window.CF_PLATFORM) opts.onSources = x => { found = x && Array.isArray(x.sources) ? x : null; };   // only our own connectors know this option
+  if (window.CF_LOCAL || window.CF_PLATFORM) {   // only our own connectors know these options
+    opts.onSources = x => { found = x && Array.isArray(x.sources) ? x : null; };
+    if (o.requireWeb) opts.requireWeb = true;    // refuse an answer from the model's memory alone
+  }
   if (o.signal) opts.signal = o.signal;
   if (o.onText) opts.onText = o.onText;
   if (o.images && o.images.length) opts.images = o.images;
@@ -9151,7 +9181,7 @@ function dcStatusHTML(st, acts) {
   const A = acts || { run: 'dc-run', cancel: 'dc-cancel' };
   if (st.busy) {
     const secs = Math.max(0, Math.round((Date.now() - st.started) / 1000));
-    return `<div class="dc-status busy"><span class="spin" aria-hidden="true"></span><div><b>${st.count ? t('dc_receiving', { n: num(st.count, 0) }) : t('dc_thinking')}</b><small class="d-block">${t('dc_elapsed', { s: num(secs, 0) })}${st.count ? '' : '. ' + t('dc_wait_note')}</small></div><button class="btn small ghost" data-act="${A.cancel}">${t('dc_cancel')}</button></div>`;
+    return `<div class="dc-status busy"><span class="spin" aria-hidden="true"></span><div><b>${st.count ? t('dc_receiving', { n: num(st.count, 0) }) : t(A.busy || 'dc_thinking')}</b><small class="d-block">${t('dc_elapsed', { s: num(secs, 0) })}${st.count ? '' : '. ' + t('dc_wait_note')}</small></div><button class="btn small ghost" data-act="${A.cancel}">${t('dc_cancel')}</button></div>`;
   }
   if (st.phase === 'done' || st.phase === 'partial') return `<div class="dc-status ${st.phase === 'done' ? 'ok' : 'warn'}">${icon(st.phase === 'done' ? 'check' : 'alert')}<div><b>${st.msg}</b></div></div>`;
   if (st.phase === 'error') return `<div class="dc-status err">${icon('alert')}<div><b>${st.msg}</b></div><button class="btn small ghost" data-act="${A.run}">${t('dc_retry')}</button></div>`;
@@ -9356,38 +9386,89 @@ ACT['dc-start'] = el => {
   saveDraft(); location.hash = '#new';
 };
 
-/* ---------- global discovery: any idea, from its description alone (no project, name or category) ---------- */
+/* ---------- global discovery: any idea, from its description alone (no project, name or category) ----------
+   A real search or none: it runs only with live web search, so every work it shows comes from a page the search
+   returned. Then the New Idea module designs one idea that keeps the student's purpose, differs from every work found,
+   and is searched for on the web too, so it does not repeat work that already exists. */
 Object.assign(L.S, {
-  fd_p: ['Describe any idea, and the platform searches for universities, research groups, patents, open-source projects and products around the world that have worked on something like it. Check each one yourself.', 'صف أي فكرة، فتبحث المنصة عن الجامعات ومجموعات البحث وبراءات الاختراع والمشاريع مفتوحة المصدر والمنتجات حول العالم التي عملت على ما يشبهها. وتحقق من كل عمل بنفسك.'],
+  fd_p: ['Describe any idea, and the platform searches the internet live for universities, research groups, patents, open-source projects and products around the world that have worked on something like it, then designs a new idea that stands apart from them.', 'صف أي فكرة، فتبحث المنصة في الإنترنت مباشرةً عن الجامعات ومجموعات البحث وبراءات الاختراع والمشاريع مفتوحة المصدر والمنتجات حول العالم التي عملت على ما يشبهها، ثم تبتكر لك فكرة جديدة تتميز عنها.'],
   fd_label: ['Describe the idea', 'صف الفكرة'],
   fd_ph: ['For example: a phone app that shows which study rooms in the library are free right now, from small sensors on the doors.', 'مثال: تطبيق جوال يعرض القاعات الدراسية الفارغة في المكتبة الآن، من حساسات صغيرة على الأبواب.'],
   fd_hint: ['The description is all it needs: no name, no project and no category.', 'يكفي الوصف وحده، دون اسم أو مشروع أو تصنيف.'],
   fd_region: ['Where to search', 'أين تبحث'],
   fd_run: ['Search the world', 'ابحث حول العالم'], fd_run_in: ['Search in {r}', 'ابحث في {r}'], fd_busy: ['Searching', 'جارٍ البحث'],
+  fd_searching: ['Searching the internet', 'جارٍ البحث في الإنترنت'],
   fd_empty: ['Describe any idea above, then press Search the world.', 'صف أي فكرة في الأعلى، ثم اضغط «ابحث حول العالم».'],
   fd_for: ['Results for', 'نتائج البحث عن'], fd_relation: ['Relation to your idea', 'العلاقة بفكرتك'],
+  fd_works_h: ['Similar work the search found', 'أعمال مشابهة وجدها البحث'],
   fd_disclaimer: ['These are similar works the search found. It is not a novelty or patentability assessment.', 'هذه أعمال مشابهة وجدها البحث، وليست تقييمًا للجِدّة أو لقابلية الحصول على براءة اختراع.'],
+  fd_note_live: ['Every search runs live on the internet. A work is listed with its source only when the search returned its page; works the search could not confirm stay hidden until you choose Show all.', 'يُجرى كل بحث مباشرةً على الإنترنت، ولا يُعرض العمل مع مصدره إلا إذا أعاد البحث صفحته، وتبقى الأعمال التي لم يؤكدها البحث مخفية حتى تختار «اعرض الكل».'],
+  fd_web_srv: ['Global discovery searches the internet live, and web search is not available on this server right now, so no search is run. Tell the administrator.', 'يبحث الاكتشاف الدولي في الإنترنت مباشرةً، والبحث في الويب غير متاح على هذا الخادم الآن، فلا يُجرى أي بحث. أبلغ المسؤول.'],
+  fd_web_srv_admin: ['Global discovery searches the internet live, and web search is not available on this server right now, so no search is run. The AI connection tab shows why.', 'يبحث الاكتشاف الدولي في الإنترنت مباشرةً، والبحث في الويب غير متاح على هذا الخادم الآن، فلا يُجرى أي بحث. ويبيّن تبويب «اتصال الذكاء الاصطناعي» السبب.'],
+  fd_web_srv_btn: ['Open the AI connection', 'افتح اتصال الذكاء الاصطناعي'],
+  fd_web_local: ['Global discovery searches the internet live. Turn on live web search with the key button at the top of the page.', 'يبحث الاكتشاف الدولي في الإنترنت مباشرةً، ففعّل البحث المباشر في الويب من زر المفتاح أعلى الصفحة.'],
+  fd_web_local_org: ['Global discovery searches the internet live, and web search is not enabled for the organisation behind your key. Turn it on in that organisation’s Console.', 'يبحث الاكتشاف الدولي في الإنترنت مباشرةً، والبحث في الويب غير مفعّل للمؤسسة صاحبة مفتاحك، ففعّله من لوحة التحكم (Console) الخاصة بها.'],
+  fd_web_art: ['Global discovery searches the internet live. This copy cannot search the web, so the search runs in the platform’s server version.', 'يبحث الاكتشاف الدولي في الإنترنت مباشرةً، ولا تستطيع هذه النسخة البحث في الويب، فيُجرى البحث في نسخة المنصة على الخادم.'],
+  fd_web_open: ['Open the platform', 'افتح المنصة'],
   fd_make: ['Turn my idea into a project', 'حوّل فكرتي إلى مشروع'],
   fd_make_p: ['Opens New project with your description, so the engine maps it to functions and parts.', 'يفتح «مشروع جديد» وفيه وصفك، ليحوّله المحرك إلى وظائف وقطع.'],
   nav_similar: ['Similar work for this project', 'الأعمال المشابهة لهذا المشروع'],
   sim_p: ['Similar work worldwide for the open project, how much of it each one covers, and the features none of them uses, checked by the engine on your project.', 'الأعمال المشابهة حول العالم للمشروع المفتوح، وما يغطيه كل منها من مشروعك، والميزات التي لا يستخدمها أيٌّ منها، ويفحصها المحرك على مشروعك.'],
-  sim_free: ['Search for any idea', 'ابحث عن أي فكرة']
+  sim_free: ['Search for any idea', 'ابحث عن أي فكرة'],
+  /* the new idea after the search */
+  fi_h: ['A new idea that stands apart', 'فكرة جديدة تتميز عمّا وُجد'],
+  fi_p: ['Designed from your idea and from what the works found leave open, then searched for on the internet so that it does not repeat them.', 'صُمّمت من فكرتك ومما تتركه الأعمال التي وُجدت، ثم بُحث عنها في الإنترنت حتى لا تكرر أيًّا منها.'],
+  fi_busy: ['Designing a new idea and searching the internet for anything like it', 'جارٍ ابتكار فكرة جديدة والبحث في الإنترنت عمّا يشبهها'],
+  fi_wait: ['This can take a minute or two.', 'قد يستغرق ذلك دقيقة أو دقيقتين.'],
+  fi_gap: ['The gap it fills', 'الثغرة التي تسدّها'], fi_how: ['How it works', 'كيف تعمل'], fi_features: ['What sets it apart', 'ما يميّزها'],
+  fi_differs: ['How it differs from the closest works', 'فيمَ تختلف عن أقرب الأعمال'], fi_steps: ['First steps', 'خطوات البداية'],
+  fi_checked: ['What was searched', 'ما بُحث عنه'], fi_src: ['Pages the search returned', 'صفحات أعادها البحث'],
+  fi_find_none: ['Not found in the work searched', 'لم تُوجد في الأعمال التي بُحث فيها'], fi_web: ['Searched on the internet', 'بُحث عنها في الإنترنت'],
+  fi_make: ['Turn it into a project', 'حوّلها إلى مشروع'], fi_more: ['Another idea', 'فكرة أخرى'], fi_run: ['Design a new idea', 'ابتكر فكرة جديدة'],
+  fi_copy: ['Copy', 'انسخ'], fi_copied: ['The idea is copied.', 'نُسخت الفكرة.'], fi_prev: ['Earlier ideas: {n}', 'أفكار سابقة: {n}'],
+  fi_done: ['The new idea is ready.', 'الفكرة الجديدة جاهزة.'], fi_none: ['No new idea came back. Try again.', 'لم تصل فكرة جديدة. حاول مجددًا.'],
+  fi_note: ['A starting point, not a novelty or patentability assessment. Open the pages and check the closest works yourself.', 'نقطة انطلاق، وليست تقييمًا للجِدّة أو لقابلية الحصول على براءة اختراع. افتح الصفحات وتحقق من أقرب الأعمال بنفسك.']
 });
-const findState = () => S.ui.find || (S.ui.find = { q: '', region: 'world', busy: false, ctrl: null, phase: null, msg: '', res: null, onlyOk: false, live: [], count: 0 });
-const FIND_ACTS = { run: 'fd-run', cancel: 'fd-cancel' }, FIND_CARD = { start: 'fd-start', rel: 'fd_relation' };
-/* the same module and rules as a project's discovery, about the idea itself: every kind of source, from the whole world or
-   only from the region chosen */
+const fiFresh = () => ({ busy: false, err: '', ctrl: null, started: 0, timer: null });
+const findState = () => S.ui.find || (S.ui.find = { q: '', region: 'world', busy: false, ctrl: null, phase: null, msg: '', res: null, onlyOk: false, live: [], count: 0, idea: fiFresh() });
+const FIND_ACTS = { run: 'fd-run', cancel: 'fd-cancel', busy: 'fd_searching' }, FIND_CARD = { start: 'fd-start', rel: 'fd_relation' };
+const FIND_PROMPT = `You are the Global Discovery module of CampusForge AI, a platform that helps university students in any country turn project ideas into working technical configurations.
+Use the web search tool now to find real, existing work that is similar to the idea below: university or student projects, research papers, patents or patent families, open-source projects and commercial products.
+How to search:
+- Run several searches with different wording: the idea's main terms in English, the same in Arabic when the idea or the region suggests it, and the names of the techniques it would use.
+- Focus region: {REGION}. Prefer diversity across countries and source types, and include work from the Arab world when the search finds relevant items.
+- List only works whose page you found in this search, and give in "url" the address of that page. Prefer official pages: the university, the publisher, the patent office or the project repository.
+- Never add a work from memory without finding its page in this search; fewer items is better than unconfirmed ones.
+Rules:
+- Do not judge novelty or patentability, and do not claim that anything is new.
+- Give at most 8 items. Keep every sentence under 20 words, give 3 keywords per item and at most 5 themes.
+Reply with only one JSON object:
+{"items":[{"title":"title as published","organization":"university, company or applicant","country":"ISO 3166-1 alpha-2 code","year":2020,"type":"university|paper|patent|open_source|product","summary_en":"one sentence","summary_ar":"one sentence in Modern Standard Arabic","relation_en":"one sentence on how it relates to the idea","relation_ar":"the same in Arabic","keywords":["3 to 6 search keywords"],"confidence":"high|medium|low","url":"https://..."}],"themes_en":["recurring technical themes"],"themes_ar":["the same in Arabic"],"note_en":"one sentence on the limits of this list","note_ar":"the same in Arabic"}`;
+/* every kind of source, from the whole world or only from the region chosen */
 function findPrompt(q, region) {
   const where = REGION_EN[region] ? region : 'world';
-  let prompt = DISCOVERY_PROMPT.replace('similar to the project below', 'similar to the idea below')
-    .replace('one sentence on how it relates to the project', 'one sentence on how it relates to the idea')
-    .replace('"capabilities":["capability ids from the list"],', '');
-  if (where !== 'world') prompt = prompt.replace('Prefer diversity across countries and source types, and include work from the Arab world when you know relevant items.',
-    'List only work from organisations based in ' + REGION_EN[where] + ', and prefer diversity across its countries and across source types. If you find fewer than three such items, list those and say in the note that little was found there.');
-  return prompt.replace('{REGION}', REGION_EN[where]).replace('{TYPES}', DC_TYPES.join(', ')) + '\n\nIdea:\n"""\n' + q.slice(0, 4000) + '\n"""';
+  let prompt = FIND_PROMPT;
+  if (where !== 'world') prompt = prompt.replace('Prefer diversity across countries and source types, and include work from the Arab world when the search finds relevant items.',
+    'List only work from organisations based in ' + REGION_EN[where] + ', and prefer diversity across its countries and across source types. If the search finds fewer than three such items, list those and say in the note that little was found there.');
+  return prompt.replace('{REGION}', REGION_EN[where]) + '\n\nIdea:\n"""\n' + q.slice(0, 4000) + '\n"""';
 }
 const findRunLabel = region => (region && region !== 'world' && REGION_EN[region] ? t('fd_run_in', { r: t('dc_r_' + region) }) : t('fd_run'));
 function updateFindStatus() { const el = $('#fd-status'); if (el) el.innerHTML = dcStatusHTML(findState(), FIND_ACTS); }
+/* why live web search is missing, worded for this copy of the platform */
+const FD_WEB_CODES = ['web_search_disabled', 'web_setting_off', 'web_required'];
+function fdWebKey(code) {
+  if (window.CF_PLATFORM) return isOwner() ? 'fd_web_srv_admin' : 'fd_web_srv';
+  if (window.CF_LOCAL) return code === 'web_search_disabled' ? 'fd_web_local_org' : 'fd_web_local';
+  return 'fd_web_art';
+}
+function fdErrText(code) { return FD_WEB_CODES.indexOf(code) >= 0 ? t(fdWebKey(code)) + ' ' + t('err_code', { c: esc(code) }) : claudeErrText(code); }
+function fdWebNoticeHTML() {
+  const u = !window.CF_PLATFORM && !window.CF_LOCAL ? serverUrl() : '';
+  const btn = window.CF_PLATFORM ? (isOwner() ? `<button class="btn small primary" data-act="ai-open">${t('fd_web_srv_btn')}</button>` : '')
+    : window.CF_LOCAL ? (isOwner() ? `<button class="btn small primary" data-act="claude-key">${icon('key')}<span>${t('lk_btn')}</span></button>` : '')
+    : u ? `<a class="btn small primary" href="${esc(u)}/#discover" target="_blank" rel="noopener noreferrer">${icon('globe')}<span>${t('fd_web_open')}</span></a>` : '';
+  return `<div class="warnbox fd-web"><p>${t(fdWebKey(''))}</p>${btn ? `<div class="row-btns">${btn}</div>` : ''}</div>`;
+}
 async function runFind() {
   const st = findState();
   if (st.busy) return;
@@ -9395,6 +9476,8 @@ async function runFind() {
   if (!q) { toast(t('dc_need_query'), 'warn'); const el = $('#fd-q'); if (el) el.focus(); return; }
   const sample = await getCap('sample');
   if (!sample || S.caps.sampleHidden) { st.phase = 'error'; st.msg = claudeErrText('unavailable'); updateFindStatus(); toast(t(unavailableKey()), 'warn'); return; }
+  if (!liveSearch()) { st.phase = 'error'; st.msg = t(fdWebKey('web_required')); updateFindStatus(); toast(st.msg, 'warn'); return; }
+  fiStop(st);
   st.busy = true; st.phase = 'thinking'; st.started = Date.now(); st.count = 0; st.live = [];
   st.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   if (S.route === 'discover') render();
@@ -9415,39 +9498,175 @@ async function runFind() {
   };
   try {
     const region = REGION_EN[st.region] ? st.region : 'world';
-    const r = await askJSON(findPrompt(q, region), { tier: 'default', signal: st.ctrl ? st.ctrl.signal : null, onText });
+    const r = await askJSON(findPrompt(q, region), { tier: 'default', signal: st.ctrl ? st.ctrl.signal : null, onText, requireWeb: true });
     const v = validateDiscovery(r.value);
     if (!v.items.length) throw { code: r.code || 'empty_result' };
     const chk = dcVerify(v.items, r), secs = Math.round((Date.now() - st.started) / 1000);
-    st.res = { ts: Date.now(), query: q.slice(0, 4000), region, items: v.items, themes: v.themes, note: v.note, source: liveSearch() ? 'claude-web' : 'claude-knowledge', partial: !!r.partial,
-      checked: chk.checked, pages: chk.pages, verified: chk.ok };
-    st.onlyOk = false;
+    st.res = { ts: Date.now(), query: q.slice(0, 4000), region, items: v.items, themes: v.themes, note: v.note, source: chk.checked ? 'claude-web' : 'claude-knowledge', partial: !!r.partial,
+      checked: chk.checked, pages: chk.pages, verified: chk.ok, ideas: [] };
+    st.onlyOk = true;   /* works the search did not confirm stay hidden until Show all */
+    st.idea = fiFresh();
     st.phase = r.partial ? 'partial' : 'done';
     st.msg = r.partial ? t(r.code === 'cancelled' ? 'dc_stopped_partial' : 'dc_partial_status', { n: num(v.items.length, 0) }) : t('dc_done_status', { n: num(v.items.length, 0), s: num(secs, 0) });
     toast(st.msg, r.partial ? 'warn' : 'ok');
   } catch (e) {
-    st.phase = 'error'; st.msg = claudeErrText(e && e.code);
+    st.phase = 'error'; st.msg = fdErrText(e && e.code);
     toast(st.msg, 'warn');
   }
   clearInterval(st.timer); st.busy = false; st.ctrl = null; st.live = [];
   if (S.route === 'discover') render();
   updateFindStatus();
+  /* after a complete search the new idea comes by itself; a search that was stopped offers it with a button */
+  if (st.phase === 'done' && st.res && st.res.items.length && !st.res.ideas.length) fiRun(true);
 }
+
+/* ---------- the new idea: different from every work found, and searched for on the web ---------- */
+const FI_PROMPT = `You are the New Idea module of CampusForge AI. A university student described an idea, and a live web search found the similar work listed below.
+Using only your own knowledge (no web access in this task), design one new project idea that keeps the student's purpose but is clearly different from every listed work and from other projects and products like them.
+How to make it different:
+- Start from what the listed works leave open: people or places they do not serve, a cost or skill barrier, a technique they do not use, or a combination none of them makes.{REGION}
+- Keep it realistic: a team of two to four university students can build a working version in one or two semesters with parts and services they can get.
+- Before you propose the idea, look for projects, papers, patents and products that already do it, and change the idea until you no longer find one. Say in one sentence what you compared or searched ("checked_en", "checked_ar"). Set "finding" to "none_found" when none of the work you checked does it, or "rare" when only a few do.
+- For the 3 closest listed works, give the work's number and one sentence on what the new idea does that the work does not.
+- Do not claim that the idea is new to the world, novel or patentable; write "not found in the work checked".
+- "sources" lists up to 4 pages you checked, each with its title and url. Leave it empty unless you checked those pages with web search in this task.{AVOID}
+- Give 3 or 4 features and 3 first steps. Keep each sentence under 25 words. Write the Arabic in Modern Standard Arabic.
+Reply with only one JSON object:
+{"title_en":"a short name, at most 6 words","title_ar":"the same in Arabic","pitch_en":"one sentence: what it is and who it is for","pitch_ar":"the same in Arabic","gap_en":"one sentence: what the listed works leave open","gap_ar":"the same in Arabic","how_en":"at most two sentences on how it works","how_ar":"the same in Arabic","features":[{"en":"one feature that sets it apart","ar":"the same in Arabic"}],"differs":[{"work":1,"en":"what the new idea does that this work does not","ar":"the same in Arabic"}],"steps":[{"en":"one first step to build it","ar":"the same in Arabic"}],"checked_en":"what you compared or searched, in one sentence","checked_ar":"the same in Arabic","finding":"none_found or rare","sources":[{"title":"page title","url":"https://..."}]}`;
+function fiPrompt(res, avoid) {
+  const where = res.region && res.region !== 'world' && REGION_EN[res.region] ? REGION_EN[res.region] : '';
+  const works = res.items.slice(0, 12).map((it, i) => (i + 1) + '. ' + it.title + (it.organization ? ' (' + it.organization + ')' : '') +
+    ' [' + [it.type, it.country, it.year].filter(Boolean).join(', ') + ']: ' + (it.summary.en || it.summary.ar || '')).join('\n');
+  const av = uniqA((avoid || []).map(x => cleanStr(x, 90)).filter(Boolean)).slice(0, 10);
+  return FI_PROMPT.replace('{REGION}', where ? '\n- The student searched ' + where + '; where it fits, shape the idea for needs there.' : '')
+    .replace('{AVOID}', av.length ? '\n- Do not propose these ideas again, or close variants of them: ' + av.join('; ') + '.' : '') +
+    '\n\nStudent\'s idea:\n"""\n' + res.query.slice(0, 3000) + '\n"""\n\nSimilar work found (' + res.items.length + '):\n' + works;
+}
+/* the answer, held to its shape: both languages, the closest works by their number in the list, links kept apart */
+function fiValidate(raw, res) {
+  if (!raw || typeof raw !== 'object') return null;
+  const pair = (en, ar, n) => { const a = cleanStr(en, n), b = cleanStr(ar, n); return a || b ? { en: a || b, ar: b || a } : null; };
+  const none = { en: '', ar: '' };
+  const title = pair(raw.title_en, raw.title_ar, 90), pitch = pair(raw.pitch_en, raw.pitch_ar, 400);
+  if (!title || !pitch) return null;
+  const list = (a, n, k) => (Array.isArray(a) ? a : []).map(x => (x && typeof x === 'object' ? pair(x.en, x.ar, k) : null)).filter(Boolean).slice(0, n);
+  const seen = new Set(), n = res.items.length;
+  const differs = (Array.isArray(raw.differs) ? raw.differs : []).map(x => {
+    const w = x && typeof x === 'object' ? parseInt(x.work, 10) : NaN, d = x && typeof x === 'object' ? pair(x.en, x.ar, 300) : null;
+    if (!d || !(w >= 1 && w <= n) || seen.has(w)) return null;
+    seen.add(w);
+    return { work: w - 1, title: res.items[w - 1].title, text: d };
+  }).filter(Boolean).slice(0, 4);
+  const urls = new Set(), sources = [];
+  for (const s of (Array.isArray(raw.sources) ? raw.sources : [])) {
+    const url = s && typeof s === 'object' ? safeUrl(s.url) : '';
+    if (!url || urls.has(url)) continue;
+    urls.add(url); sources.push({ title: cleanStr(s.title, 160), url });
+    if (sources.length === 4) break;
+  }
+  return { ts: Date.now(), title, pitch, gap: pair(raw.gap_en, raw.gap_ar, 400) || none, how: pair(raw.how_en, raw.how_ar, 500) || none,
+    features: list(raw.features, 5, 240), differs, steps: list(raw.steps, 4, 240), checked: pair(raw.checked_en, raw.checked_ar, 300) || none,
+    finding: raw.finding === 'none_found' || raw.finding === 'rare' ? raw.finding : '', sources, dropped: 0, web: false };
+}
+function fiStop(st) { const I = st.idea; if (I) { if (I.ctrl) I.ctrl.abort(); clearInterval(I.timer); } }
+async function fiRun(auto) {
+  const st = findState(), res = st.res;
+  if (!res || !res.items || !res.items.length) return;
+  const I = st.idea || (st.idea = fiFresh());
+  if (I.busy) return;
+  if (!liveSearch()) { I.err = t(fdWebKey('web_required')); fiUpdatePanel(); return; }
+  I.busy = true; I.err = ''; I.started = Date.now();
+  I.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  fiUpdatePanel();
+  clearInterval(I.timer); I.timer = setInterval(fiUpdateStatus, 1000);
+  try {
+    const r = await askJSON(fiPrompt(res, (res.ideas || []).map(x => x.title.en)), { tier: 'default', signal: I.ctrl ? I.ctrl.signal : null, requireWeb: true });
+    const idea = fiValidate(r.value, res);
+    if (!idea) throw { code: r.code === 'cancelled' ? 'cancelled' : 'empty_result' };
+    /* a page is named as checked only when the web search really returned it */
+    const idx = srcIndex(r), before = idea.sources.length;
+    idea.sources = idx ? idea.sources.map(s => { const c = window.CF_VERIFY.check(idx, s.url, s.title); return c.verified ? { title: s.title || c.title, url: c.url } : null; }).filter(Boolean) : [];
+    idea.dropped = before - idea.sources.length; idea.web = !!idx;
+    if (findState().res === res) { res.ideas = [idea].concat(res.ideas || []).slice(0, 6); toast(t('fi_done'), 'ok'); }
+  } catch (e) {
+    const code = e && e.code;
+    I.err = code === 'cancelled' ? '' : code === 'empty_result' || code === 'invalid_json' ? t('fi_none') : fdErrText(code);
+    if (I.err && !auto) toast(I.err, 'warn');
+  }
+  clearInterval(I.timer); I.busy = false; I.ctrl = null;
+  if (findState().idea === I) fiUpdatePanel();
+}
+function fiStatusHTML(I) {
+  if (I.busy) {
+    const secs = Math.max(0, Math.round((Date.now() - I.started) / 1000));
+    return `<div class="dc-status busy"><span class="spin" aria-hidden="true"></span><div><b>${t('fi_busy')}</b><small class="d-block">${t('dc_elapsed', { s: num(secs, 0) })}. ${t('fi_wait')}</small></div><button class="btn small ghost" data-act="fi-stop">${t('dc_cancel')}</button></div>`;
+  }
+  if (I.err) return `<div class="dc-status err">${icon('alert')}<div><b>${I.err}</b></div>${liveSearch() ? `<button class="btn small ghost" data-act="fi-run">${t('dc_retry')}</button>` : ''}</div>`;
+  return '';
+}
+function fiCheckHTML(idea) {
+  const checked = tx(idea.checked);
+  if (!checked && !idea.sources.length && !idea.dropped) return '';
+  const links = idea.sources.map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.title || s.url)}">${esc(hostOf(s.url))}</a>`);
+  return `<div class="nv-check">${icon(idea.web ? 'globe' : 'spark')}<div>
+    ${checked ? `<p class="small"><b>${t('fi_checked')}:</b> ${esc(checked)}</p>` : ''}
+    ${links.length ? `<p class="small nv-src"><b>${t('fi_src')}:</b> ${listJoin(links)} <span class="chip ok">${t('dc_v_ok')}</span></p>` : ''}
+    ${idea.dropped ? `<p class="small muted">${t('nv_src_dropped', { n: num(idea.dropped, 0) })}</p>` : ''}</div></div>`;
+}
+function fiCardHTML(idea, k, I) {
+  const sec = (h, body) => (body ? `<div class="fi-sec"><h4>${t(h)}</h4>${body}</div>` : '');
+  const li = arr => arr.map(x => `<li>${esc(tx(x))}</li>`).join('');
+  const tags = [idea.web ? chip(icon('globe') + ' ' + t('fi_web'), 'cyan') : '',
+    idea.finding ? chip(t(idea.finding === 'rare' ? 'nv_find_rare' : 'fi_find_none'), idea.finding === 'rare' ? 'info' : 'ok') : ''].filter(Boolean).join(' ');
+  return `<article class="fi-card${k ? '' : ' latest'}"><header><h3><bdi>${esc(tx(idea.title))}</bdi></h3>${tags ? `<p class="tags">${tags}</p>` : ''}</header>
+    <p class="fi-pitch">${esc(tx(idea.pitch))}</p>
+    ${sec('fi_gap', tx(idea.gap) ? `<p>${esc(tx(idea.gap))}</p>` : '')}${sec('fi_how', tx(idea.how) ? `<p>${esc(tx(idea.how))}</p>` : '')}
+    ${sec('fi_features', idea.features.length ? `<ul>${li(idea.features)}</ul>` : '')}
+    ${sec('fi_differs', idea.differs.length ? `<ul class="fi-diff">${idea.differs.map(d => `<li><b><bdi>${esc(d.title)}</bdi></b>: ${esc(tx(d.text))}</li>`).join('')}</ul>` : '')}
+    ${sec('fi_steps', idea.steps.length ? `<ol>${li(idea.steps)}</ol>` : '')}
+    ${fiCheckHTML(idea)}
+    <footer class="row-btns">${can('projects') ? `<button class="btn small primary" data-act="fi-new" data-i="${k}">${icon('plus')}<span>${t('fi_make')}</span></button>` : ''}${k ? '' : `<button class="btn small ghost" data-act="fi-run" ${I.busy ? 'disabled' : ''}>${icon('spark')}<span>${t('fi_more')}</span></button>`}<button class="btn small ghost" data-act="fi-copy" data-i="${k}">${icon('copy')}<span>${t('fi_copy')}</span></button></footer></article>`;
+}
+function fiPanelHTML(st) {
+  const res = st.res;
+  if (!res || !res.items || !res.items.length) return '';
+  const I = st.idea || fiFresh(), ideas = res.ideas || [];
+  const start = !ideas.length && !I.busy && !I.err && liveSearch() ? `<div class="row-btns"><button class="btn primary" data-act="fi-run">${icon('spark')}<span>${t('fi_run')}</span></button></div>` : '';
+  const prev = ideas.length > 1 ? `<details class="fi-prev"><summary>${t('fi_prev', { n: num(ideas.length - 1, 0) })}</summary>${ideas.slice(1).map((x, k) => fiCardHTML(x, k + 1, I)).join('')}</details>` : '';
+  return `<section class="panel fi-panel" id="fi-panel"><div class="fi-head">${icon('spark')}<div><h2>${t('fi_h')}</h2><p class="small muted">${t('fi_p')}</p></div></div>
+    <div id="fi-status">${fiStatusHTML(I)}</div>${ideas.length ? fiCardHTML(ideas[0], 0, I) : ''}${start}${prev}<p class="note">${t('fi_note')}</p></section>`;
+}
+/* only the panel is drawn again, so the list below keeps its place while someone reads it */
+function fiUpdatePanel() { const el = $('#fi-panel'); if (el && S.route === 'discover') el.outerHTML = fiPanelHTML(findState()); }
+function fiUpdateStatus() { const el = $('#fi-status'); if (el) el.innerHTML = fiStatusHTML(findState().idea || fiFresh()); }
+function fiText(idea) {
+  const out = [tx(idea.title), '', tx(idea.pitch)];
+  if (tx(idea.gap)) out.push('', t('fi_gap') + ': ' + tx(idea.gap));
+  if (tx(idea.how)) out.push('', t('fi_how') + ': ' + tx(idea.how));
+  if (idea.features.length) out.push('', t('fi_features') + ':', ...idea.features.map(f => '- ' + tx(f)));
+  if (idea.differs.length) out.push('', t('fi_differs') + ':', ...idea.differs.map(d => '- ' + d.title + ': ' + tx(d.text)));
+  if (idea.steps.length) out.push('', t('fi_steps') + ':', ...idea.steps.map((s, i) => (i + 1) + '. ' + tx(s)));
+  if (idea.sources.length) out.push('', t('fi_src') + ':', ...idea.sources.map(s => '- ' + s.url));
+  return out.join('\n');
+}
+const fiAt = el => { const st = findState(); return st.res && (st.res.ideas || [])[+el.dataset.i]; };
 function pageDiscover() {
-  const st = findState(), smp = S.caps.sample, dc = st.res, unavailable = smp === null || S.caps.sampleHidden;
+  const st = findState(), smp = S.caps.sample, dc = st.res, unavailable = smp === null || S.caps.sampleHidden, live = liveSearch();
   const form = `<section class="panel fd-form"><h2><label for="fd-q">${t('fd_label')}</label></h2>
     <textarea id="fd-q" rows="5" dir="auto" maxlength="4000" data-in="fd-q" placeholder="${esc(t('fd_ph'))}">${esc(st.q || '')}</textarea>
     <p class="hint">${t('fd_hint')}</p>
     <fieldset class="fd-regions"><legend>${t('fd_region')}</legend><div class="fd-chips">${DC_REGIONS.map(r => `<label class="fd-chip"><input type="radio" name="fd-region" value="${r}" data-on="fd-region" ${(st.region || 'world') === r ? 'checked' : ''} ${st.busy ? 'disabled' : ''}><span>${t('dc_r_' + r)}</span></label>`).join('')}</div></fieldset>
-    <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('fd_busy')}</span></button>` : `<button class="btn primary" data-act="fd-run" ${unavailable ? 'disabled' : ''}>${icon('globe')}<span>${findRunLabel(st.region)}</span></button>`}</div>
-    ${unavailable ? `<p class="warnbox">${t(unavailableKey())}</p>` : ''}
-    <p class="hint">${t(liveSearch() ? 'dc_note_live' : 'dc_note_knowledge')}</p><p class="hint">${t('dc_note_privacy')}</p></section>`;
+    <div class="row-btns">${st.busy ? `<button class="btn primary" disabled>${icon('globe')}<span>${t('fd_busy')}</span></button>` : `<button class="btn primary" data-act="fd-run" ${unavailable || !live ? 'disabled' : ''}>${icon('globe')}<span>${findRunLabel(st.region)}</span></button>`}</div>
+    ${unavailable ? `<p class="warnbox">${t(unavailableKey())}</p>` : !live ? fdWebNoticeHTML() : ''}
+    <p class="hint">${t('fd_note_live')}</p><p class="hint">${t('dc_note_privacy')}</p></section>`;
   let results = `<div class="empty small"><p>${t('fd_empty')}</p></div>`, side = '';
   if (dc && dc.items && dc.items.length) {
     const okN = dc.items.filter(it => it.check === 'ok').length, only = !!st.onlyOk && dc.checked && okN > 0;
     side = dcSideHTML(dc, null);
     results = `<p class="fd-for"><span class="muted">${t('fd_for')}:</span> <bdi>${esc(dc.query.length > 240 ? dc.query.slice(0, 240) + '…' : dc.query)}</bdi>${dc.region && dc.region !== 'world' ? ` <span class="fd-where">${chip(icon('globe') + ' ' + t('dc_r_' + dc.region), 'cyan')}</span>` : ''}</p>
-      <p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(dcCountries(dc), 0), d: fdate(dc.ts, true) })}</p>${dcVerifyHTML(dc, only, 'fd-only')}
+      <p class="rc-stats">${t('dc_found', { n: num(dc.items.length, 0), c: num(dcCountries(dc), 0), d: fdate(dc.ts, true) })}</p>
+      ${fiPanelHTML(st)}
+      <h2 class="fd-works-h">${t('fd_works_h')}</h2>${dcVerifyHTML(dc, only, 'fd-only')}
       ${dc.note && dc.note[S.lang] ? `<p class="hint">${esc(dc.note[S.lang])}</p>` : ''}<p class="note">${t('fd_disclaimer')}</p>
       <div class="dc-list">${dc.items.map((it, i) => only && it.check !== 'ok' ? '' : dcCard(null, it, i, null, false, FIND_CARD)).join('')}</div>
       ${can('projects') ? `<section class="panel fd-make"><p>${t('fd_make_p')}</p><button class="btn primary" data-act="fd-new">${icon('plus')}<span>${t('fd_make')}</span></button></section>` : ''}`;
@@ -9477,6 +9696,22 @@ ACT['fd-new'] = () => {
   if (!q) return;
   S.ui.np = Object.assign(newDraft(), { desc: q.slice(0, 4000) });
   saveDraft(); location.hash = '#new';
+};
+ACT['fi-run'] = () => { fiRun(false); };
+ACT['fi-stop'] = () => { const I = findState().idea; if (I && I.ctrl) I.ctrl.abort(); };
+ACT['fi-new'] = el => {
+  const idea = fiAt(el);
+  if (!idea) return;
+  const desc = [tx(idea.pitch), tx(idea.how), idea.features.map(f => '- ' + tx(f)).join('\n')].filter(Boolean).join('\n\n');
+  S.ui.np = Object.assign(newDraft(), { title: tx(idea.title).slice(0, 120), domain: 'other', desc: desc.slice(0, 4000) });
+  saveDraft(); location.hash = '#new';
+};
+ACT['fi-copy'] = el => {
+  const idea = fiAt(el);
+  if (!idea) return;
+  const v = fiText(idea), done = () => toast(t('fi_copied'), 'ok');
+  const show = () => openModal(t('fi_copy'), `<textarea class="fi-copy-box" rows="14" readonly dir="auto" aria-label="${esc(tx(idea.title))}">${esc(v)}</textarea>`, `<button class="btn primary" data-act="modal-close">${t('close')}</button>`);
+  try { navigator.clipboard.writeText(v).then(done, show); } catch (e) { show(); }
 };
 
 /* ---------- real components suggested by Claude ---------- */
@@ -12559,7 +12794,7 @@ function noAccessHTML(r) {
 const ACT_PERM = {
   'rs-run': 'projects', 'rs-show': 'projects', 'rs-spare-add': 'projects', 'rs-spare-del': 'projects', 'rs-tab': 'projects', 'mg-pick': 'projects', 'mg-reset': 'projects', 'mg-apply': 'projects', 'po-run': 'projects', 'po-all': 'projects', 'vv-f': 'projects', 'vv-open': 'projects', 'vv-mark': 'projects', 'vv-reset': 'projects', 'vv-print': 'projects',
   'load-examples': 'projects', 'remove-examples': 'projects', 'open-example': 'projects', 'idea-start': 'projects', 'pj-dup': 'projects', 'pj-del': 'projects', 'pj-restore': 'projects',
-  'np-llm': 'ai', 'ai-parts': 'ai', 'aip-run': 'ai', 'aip-add': 'ai', 'dc-run': 'discover', 'dc-only': 'discover', 'fd-run': 'discover', 'fd-only': 'discover', 'fd-cancel': 'discover', 'fd-start': 'projects', 'fd-new': 'projects', 'nv-ai': 'discover', 'su-run': 'sustain', 'up-run': 'sustain', 'up-find': 'sustain', 'sd-make': 'sustain', 'up-local': 'sustain', 'up-mat': 'sustain', 'up-more': 'sustain',
+  'np-llm': 'ai', 'ai-parts': 'ai', 'aip-run': 'ai', 'aip-add': 'ai', 'dc-run': 'discover', 'dc-only': 'discover', 'fd-run': 'discover', 'fd-only': 'discover', 'fd-cancel': 'discover', 'fd-start': 'projects', 'fd-new': 'projects', 'fi-run': 'discover', 'fi-stop': 'discover', 'fi-copy': 'discover', 'fi-new': 'projects', 'nv-ai': 'discover', 'su-run': 'sustain', 'up-run': 'sustain', 'up-find': 'sustain', 'sd-make': 'sustain', 'up-local': 'sustain', 'up-mat': 'sustain', 'up-more': 'sustain',
   'sub-refresh': 'submissions', 'sub-open': ['submissions', 'projects'],
   'ideas-refresh': 'ideas_view', 'idea-save': 'ideas_review', 'idea-del': 'ideas_delete', 'idea-del-ok': 'ideas_delete', 'idp-save': 'student_page',
   'ideas-accounts': 'students', 'demo-student': 'students', 'acc-add': 'students', 'acc-create': 'students', 'acc-reset': 'students', 'acc-reset-ok': 'students',

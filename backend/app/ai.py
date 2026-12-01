@@ -19,10 +19,11 @@ WEB_RULES = {
     "discovery": "\nCheck each item with the web search tool before listing it, and add the field \"url\" with the address of the page you relied on. Prefer official pages: the university, the publisher, the patent office or the project repository.",
     "parts": "\nUse the web search tool to check current listings at mainstream distributors, and add the fields \"url\" (the page you used) and \"supplier\" for each item. Prices are still estimates for a single unit.",
     "novelty": "\nUse the web search tool to look for projects and products like this one that already offer each feature before you propose it. Propose only features you did not find in them, and list in \"sources\" the pages you checked.",
+    "idea": "\nUse the web search tool to look for projects, papers, patents and products that already do the new idea before you propose it. If you find one, change the idea and search again. List in \"sources\" the pages you checked.",
 }
 KNOWLEDGE_ONLY = re.compile(r"Using only your own knowledge \((?:you have )?no web access in this task\),\s*")
 
-WEB_PURPOSES = ("discovery", "parts", "inspire", "novelty")
+WEB_PURPOSES = ("discovery", "parts", "inspire", "novelty", "idea")
 SOURCES_MARK = "\u0000CF-SOURCES:"
 ERROR_MARK = "\u0000CF-ERROR:"
 # sent while nothing else is (a web search is running), so the proxy in front of the server never sees an idle answer;
@@ -218,19 +219,24 @@ def _turns(client, prompt, images, model, max_tokens, on_usage, web):
         yield sources_trailer(sources)
 
 
-def stream_answer(prompt: str, tier: str, purpose: str, on_usage, images=None):
+def stream_answer(prompt: str, tier: str, purpose: str, on_usage, images=None, require_web=False):
     """Yield the answer text as it streams. Long web-search turns that pause are resumed. When the organisation behind
     the key has web search switched off, the same question is answered without it (and without the trailer of pages,
-    so the page marks the results as not checked)."""
+    so the page marks the results as not checked), unless the page asked for a web search or nothing (require_web):
+    then it fails with web_search_disabled instead of answering from the model's memory."""
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
     model = model_for(tier)
     max_tokens = 8000 if purpose in WEB_PURPOSES + ("sustain",) else 4000
+    need_web = bool(require_web) and purpose in WEB_PURPOSES
     if web_allowed() and purpose in WEB_PURPOSES:
         try:
             yield from _turns(client, adapt_prompt(prompt, purpose), images, model, max_tokens, on_usage, True)
             return
         except WebSearchOff:
-            pass
+            if need_web:
+                raise
+    elif need_web:
+        raise WebSearchOff()
     yield from _turns(client, prompt, images, model, max_tokens, on_usage, False)
 
 

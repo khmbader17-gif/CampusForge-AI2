@@ -786,10 +786,11 @@ class AIIn(BaseModel):
     tier: str = "default"
     purpose: str = "generic"
     images: list[ImageIn] = Field(default_factory=list, max_length=6)
+    require_web: bool = False   # a live web search or no answer at all (global discovery), never one from memory alone
 
 
 # which permission each Claude service needs: research with web search, the Sustainability Studio, help inside projects
-AI_PERMISSION = {"discovery": "discover", "novelty": "discover", "sustain": "sustain", "inspire": "sustain", "parts": "ai", "extract": "ai", "generic": "ai"}
+AI_PERMISSION = {"discovery": "discover", "novelty": "discover", "idea": "discover", "sustain": "sustain", "inspire": "sustain", "parts": "ai", "extract": "ai", "generic": "ai"}
 LIMITS_PATH = "sys/ai_limits"   # under sys/: the document store never serves it
 MAX_LIMIT = 100000
 
@@ -819,6 +820,9 @@ def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
     purpose = body.purpose if body.purpose in AI_PERMISSION else "generic"
     if not has_perm(user, AI_PERMISSION[purpose]):
         fail(403, "no_permission")
+    need_web = body.require_web and purpose in ai.WEB_PURPOSES
+    if need_web and not ai.web_allowed():   # refused before it counts against anyone's allowance
+        fail(409, "web_setting_off" if not settings.web_search else "web_search_disabled")
     since = int(time.time()) - 86400
     limits = ai_limits(db)
     if limits["perUser"] and _count_ai(db, since, user.id) >= limits["perUser"]:
@@ -861,7 +865,7 @@ def ai_json(body: AIIn, user=Depends(platform_user), db=Depends(get_db)):
 
     def gen():
         try:
-            yield from ai.with_heartbeat(ai.stream_answer(body.prompt, body.tier, purpose, on_usage, images))
+            yield from ai.with_heartbeat(ai.stream_answer(body.prompt, body.tier, purpose, on_usage, images, require_web=need_web))
             ai.mark_ok()
         except Exception as exc:  # reported in-band because the response has already started
             code = ai.error_code(exc)

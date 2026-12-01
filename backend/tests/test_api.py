@@ -85,7 +85,7 @@ def test_claude_streaming(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
     calls = {}
 
-    def fake(prompt, tier, purpose, on_usage, images=None):
+    def fake(prompt, tier, purpose, on_usage, images=None, **kw):
         calls["purpose"], calls["prompt"] = purpose, ai.adapt_prompt(prompt, purpose)
         yield '{"items": ['
         yield '{"title": "A"}]}'
@@ -98,7 +98,7 @@ def test_claude_streaming(monkeypatch):
         assert r.status_code == 200 and r.text == '{"items": [{"title": "A"}]}'
         assert calls["purpose"] == "discovery" and calls["prompt"].startswith("Using the web search tool") and '"url"' in calls["prompt"]
 
-        def broken(prompt, tier, purpose, on_usage, images=None):
+        def broken(prompt, tier, purpose, on_usage, images=None, **kw):
             yield "partial"
             raise RuntimeError("boom")
 
@@ -113,7 +113,7 @@ def test_claude_images(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
     seen = {}
 
-    def fake(prompt, tier, purpose, on_usage, images=None):
+    def fake(prompt, tier, purpose, on_usage, images=None, **kw):
         seen["purpose"], seen["images"] = purpose, images
         yield "{}"
 
@@ -205,7 +205,7 @@ def test_novelty_purpose_is_accepted(monkeypatch):
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")
     seen = {}
 
-    def fake(prompt, tier, purpose, on_usage, images=None):
+    def fake(prompt, tier, purpose, on_usage, images=None, **kw):
         seen["purpose"] = purpose
         yield "{}"
 

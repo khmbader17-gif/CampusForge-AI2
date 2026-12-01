@@ -111,6 +111,57 @@ def test_without_web_search_the_answer_still_comes(monkeypatch):
     assert ai.web_active()
 
 
+def test_global_discovery_is_a_web_search_or_nothing(monkeypatch):
+    """require_web: the new idea gets its own web rule; an organisation without web search gets an error, never an
+    answer from the model's memory, and for the next hour no request reaches the API."""
+    calls = []
+
+    def script(kw):
+        if kw.get("tools") and "Global Discovery module" in kw["messages"][0]["content"]:
+            raise Err(400, "invalid_request_error", "Web search is not enabled for this organization.")
+        return Stream(['{"title_en": "x"}'], DONE)
+
+    monkeypatch.setattr(ai.anthropic, "Anthropic", fake_client(script, calls))
+    idea = "You are the New Idea module of CampusForge AI.\nUsing only your own knowledge (no web access in this task), design one new project idea."
+    out = "".join(ai.stream_answer(idea, "default", "idea", lambda *a: None, require_web=True))
+    sent = calls[0]["messages"][0]["content"]
+    assert calls[0]["tools"][0]["name"] == "web_search" and calls[0]["max_tokens"] == 8000 and out.startswith('{"title_en": "x"}')
+    assert "Using the web search tool to find and check real sources, design one new project idea" in sent and sent.endswith(ai.WEB_RULES["idea"])
+    with pytest.raises(ai.WebSearchOff):
+        "".join(ai.stream_answer("You are the Global Discovery module", "default", "discovery", lambda *a: None, require_web=True))
+    assert len(calls) == 2 and calls[1].get("tools") and not ai.web_active()   # no second request without web search
+    with pytest.raises(ai.WebSearchOff):
+        "".join(ai.stream_answer(idea, "default", "idea", lambda *a: None, require_web=True))
+    assert len(calls) == 2
+    "".join(ai.stream_answer("Global Discovery module", "default", "discovery", lambda *a: None))
+    assert len(calls) == 3 and "tools" not in calls[2]                         # a project's own search still answers
+
+
+def test_require_web_is_refused_before_it_counts(monkeypatch):
+    seen = []
+
+    def answer_kw(prompt, tier, purpose, on_usage, images=None, **kw):
+        seen.append((purpose, kw.get("require_web")))
+        yield '{"items": []}'
+
+    monkeypatch.setattr(ai, "stream_answer", answer_kw)
+    with TestClient(app) as admin:
+        as_admin(admin)
+        ask = lambda purpose, need: admin.post("/api/ai/json", json={"prompt": "x", "purpose": purpose, "require_web": need}, headers=H)
+        monkeypatch.setattr(settings, "web_search", False)
+        r = ask("discovery", True)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "web_setting_off"
+        monkeypatch.setattr(settings, "web_search", True)
+        ai.STATE["web_off_until"] = time.time() + 600
+        r = ask("idea", True)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "web_search_disabled"
+        assert ask("discovery", False).status_code == 200 and ask("generic", True).status_code == 200   # only web services can require it
+        ai.STATE["web_off_until"] = 0.0
+        assert ask("idea", True).status_code == 200
+        assert seen == [("discovery", False), ("generic", False), ("idea", True)]
+        assert admin.get("/api/admin/ai").json()["usage"]["day"]["requests"] == 3   # the refused ones did not count
+
+
 def test_a_failure_after_the_answer_started_is_not_retried(monkeypatch):
     calls = []
 
@@ -171,12 +222,12 @@ def test_heartbeat_keeps_a_quiet_answer_alive():
     assert closed.wait(2), "the request to the API is closed when nobody reads the answer any more"
 
 
-def answer(prompt, tier, purpose, on_usage, images=None):
+def answer(prompt, tier, purpose, on_usage, images=None, **kw):
     on_usage(types.SimpleNamespace(usage=types.SimpleNamespace(input_tokens=100, output_tokens=20, server_tool_use=types.SimpleNamespace(web_search_requests=2))), "claude-test")
     yield '{"items": []}'
 
 
-def refused(prompt, tier, purpose, on_usage, images=None):
+def refused(prompt, tier, purpose, on_usage, images=None, **kw):
     raise Err(400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API.")
     yield ""
 
