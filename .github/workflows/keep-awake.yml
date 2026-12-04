@@ -1,0 +1,27 @@
+# Keeps the free Render service awake in the daytime, so nobody waits a minute for it to wake up:
+# opens /healthz every 5 minutes from 07:00 to 22:00 Muscat time (03:00-17:59 UTC).
+# Another address? Set the repository variable SITE_URL (Settings > Secrets and variables > Actions > Variables).
+name: Keep the site awake
+
+on:
+  schedule:
+    - cron: "*/5 3-17 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Open /healthz
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://campusforge-ai.onrender.com' }}
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 "$SITE_URL/healthz"; then echo; exit 0; fi
+            sleep 20
+          done
+          echo "the site did not answer" >&2
+          exit 1

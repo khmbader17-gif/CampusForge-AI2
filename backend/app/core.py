@@ -4,9 +4,12 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
+import tempfile
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +19,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+log = logging.getLogger("campusforge")
 ROOT_DIR = BACKEND_DIR.parent
 SEED = json.loads((Path(__file__).parent / "seed_data.json").read_text("utf-8"))
 
@@ -68,6 +72,7 @@ class Settings:
         self.cookie_secure = _env_bool("COOKIE_SECURE", True)
         self.anthropic_api_key = _env("ANTHROPIC_API_KEY", "")
         self.model_default = _env("CLAUDE_MODEL", "claude-sonnet-5-5")
+        self.db_temporary = False          # set at start-up when the database could not be reached (ensure_database)
         self.model_quick = _env("CLAUDE_MODEL_QUICK", "claude-haiku-5-5")
         self.model_complex = _env("CLAUDE_MODEL_COMPLEX", "claude-opus-5-5")
         self.web_search = _env_bool("CLAUDE_WEB_SEARCH", True)
@@ -187,6 +192,36 @@ def _make_engine(url):
 
 engine = _make_engine(settings.database_url)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def _reachable(eng, tries, wait):
+    for i in range(tries):
+        try:
+            with eng.connect() as c:
+                c.exec_driver_sql("SELECT 1")
+            return True
+        except Exception as e:                       # noqa: BLE001 - any failure to connect counts
+            log.warning("database not reachable (try %d of %d): %s", i + 1, tries, type(e).__name__)
+            if i + 1 < tries:
+                time.sleep(wait)
+    return False
+
+
+def ensure_database(tries=None, wait=None):
+    """The configured database, or, when it cannot be reached at start-up (a free Render database expires 30 days
+    after it is made, for example), a temporary SQLite file, so the site stays up instead of failing its health
+    check. The administrator's pages say so (settings.db_temporary); the data in it lasts until the server restarts."""
+    global engine
+    tries = tries if tries is not None else _env_int("DB_CONNECT_TRIES", 6)
+    wait = wait if wait is not None else 5.0
+    if settings.database_url.startswith("sqlite") or _reachable(engine, tries, wait):
+        return engine
+    path = Path(tempfile.gettempdir()) / "campusforge-temporary.db"
+    log.error("the database could not be reached: running on a temporary copy at %s", path)
+    engine = _make_engine("sqlite:///" + str(path))
+    SessionLocal.configure(bind=engine)
+    settings.db_temporary = True
+    return engine
 
 
 # ---------------------------------------------------------------- passwords and sessions

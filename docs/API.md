@@ -7,7 +7,9 @@ Errors return `{"detail": {"code": "...", "message": "..."}}`.
 ## Accounts
 | Method | Path | Who | Purpose |
 |---|---|---|---|
-| GET | `/api/config` | anyone | Institution name, sign-up rules, whether the AI features and web search are enabled (`webSearch` turns false for an hour when the organisation refused web search) |
+| GET | `/api/version` | anyone | `{client, engine}`: the ETag of the web client the server serves now; an open page that sees it change (an automatic deploy) offers to reload |
+| GET | `/healthz` | anyone | `{ok, engine, database}`; `database` is `ok` or `temporary` (see `/api/config`). Render's health check and the keep-awake workflow use it |
+| GET | `/api/config` | anyone | Institution name, sign-up rules, whether the AI features and web search are enabled (`webSearch` turns false for an hour when the organisation refused web search), and `db`: `ok`, or `temporary` when the database could not be reached at start-up and the server runs on a temporary SQLite copy |
 | POST | `/api/auth/register` | anyone | `{email, password, name, institution?, country?}`. Domain rules apply. Returns `{user}` or `{pending: true}` |
 | POST | `/api/auth/login` | anyone | `{email, password}`. Codes: `bad_credentials`, `pending`, `suspended`, `too_many_attempts` |
 | POST | `/api/auth/logout` | signed in | Ends the session |

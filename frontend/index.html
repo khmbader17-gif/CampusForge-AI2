@@ -1039,6 +1039,9 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
 .inst-field select,.auth-card .field select{width:100%}
 .inst-field input:not([hidden]),.auth-card .field select+input:not([hidden]){margin-top:2px}
 .inst-field [hidden],.auth-card [hidden]{display:none!important}
+
+/* a newer version of the site is on the server (platform.js) */
+.cf-update{position:fixed;bottom:16px;inset-inline:0;margin-inline:auto;width:max-content;max-width:calc(100% - 32px);display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:12px;background:var(--panel);color:var(--text);border:1px solid var(--line2);box-shadow:0 10px 30px rgba(10,20,50,.18);z-index:1000;font-size:14px}
 </style>
 </head>
 <body>
@@ -1173,8 +1176,8 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
         const r = mode === 'register' ? await H().api('POST', '/api/auth/register', { name: f('name'), institution: inst, email: f('email'), password: pw })
           : await H().api('POST', '/api/auth/login', staff ? { email: f('email'), password: pw, staff: true } : { email: f('email'), password: pw });
         if (r && r.pending) { err.className = 'form-err auth-ok'; err.textContent = T.pending; btn.disabled = false; return; }
-        if (staff) { location.replace((H().appHref || '/') + '#dashboard'); return; }
-        location.reload();
+        const go = () => (staff ? location.replace((H().appHref || '/') + '#dashboard') : location.reload());
+        if (H().demo) setTimeout(go, 200); else go();       // the demo keeps the session in this browser's storage: let it land first
       } catch (e) { err.textContent = T.err[e.code] || T.err.generic; btn.disabled = false; }
     });
   }
@@ -1495,6 +1498,34 @@ html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
     window.claude = { use: async name => (CAPS[name] ? CAPS[name]() : null) };
     return true;
   })();
+
+  /* a newer site on the server (an automatic deploy): every open page, the students' page too, offers to reload.
+     Checked every 5 minutes and when the tab comes back into view; it never reloads by itself, so nothing typed is lost. */
+  (function watchVersion() {
+    let seen = null;
+    const offer = () => {
+      if (document.getElementById('cf-update')) return;
+      const ar = document.documentElement.lang === 'ar';
+      const bar = document.createElement('div');
+      bar.id = 'cf-update'; bar.className = 'cf-update'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span>' + (ar ? 'نسخة أحدث من المنصة جاهزة.' : 'A newer version of the platform is ready.') + '</span>' +
+        '<button type="button" class="btn small primary">' + (ar ? 'حدّث الصفحة' : 'Reload') + '</button>';
+      bar.querySelector('button').addEventListener('click', () => location.reload());
+      document.body.appendChild(bar);
+    };
+    const check = async () => {
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store', credentials: 'same-origin' });
+        if (!r.ok) return;
+        const v = (await r.json()).client;
+        if (!v) return;
+        if (seen === null) seen = v; else if (v !== seen) offer();
+      } catch (e) { /* the server is out of reach for a moment: the next round tries again */ }
+    };
+    check();
+    setInterval(check, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  }());
 }());
 </script>
 <script>(function (root) {
@@ -13165,6 +13196,7 @@ Object.assign(L.S, {
   ai_l_bad: ['Use whole numbers from 0 to 100000.', 'استخدم أعدادًا صحيحة من 0 إلى 100000.'],
   ai_l_note: ['Requests the AI service refused (no credit, a rejected key) do not count.', 'لا تُحتسب الطلبات التي رفضتها خدمة الذكاء الاصطناعي (لعدم وجود رصيد أو لرفض المفتاح).'],
   ai_l_from_env: ['Until you save, the server settings apply (AI_DAILY_LIMIT, AI_DAILY_TOTAL).', 'إلى أن تحفظ، تسري إعدادات الخادم (AI_DAILY_LIMIT وAI_DAILY_TOTAL).'],
+  db_temp_banner: ['The server cannot reach its database, so it is running on a temporary copy: accounts and ideas made now are lost when it restarts. In Render, open the database: a free one stops 30 days after it was made.', 'لا يصل الخادم إلى قاعدة بياناته، فهو يعمل الآن على نسخة مؤقتة: الحسابات والأفكار الجديدة تُفقد عند إعادة تشغيله. افتح قاعدة البيانات في Render، فالمجانية تتوقف بعد 30 يومًا من إنشائها.'],
   ai_banner: ['AI features are off: no key is set on the server yet.', 'ميزات الذكاء الاصطناعي متوقفة: لم يُضبط مفتاح على الخادم بعد.'], ai_banner_btn: ['Set it up', 'اضبطه'],
   /* what people see when an AI request fails; the server copy words some of them for the server (applyPlatformText) */
   ai_daily_limit: ['You have used today’s AI requests. They come back within 24 hours, and the administrator can raise the limit.', 'استخدمتَ طلبات الذكاء الاصطناعي المتاحة لك اليوم، وتعود خلال 24 ساعة، ويمكن للمسؤول رفع الحد.'],
@@ -13265,8 +13297,10 @@ function aiTabHTML() {
 }
 const num0 = x => String(Math.max(0, parseInt(x, 10) || 0));
 function aiSetupBanner() {
-  if (!aiAdminOn() || !window.CF_PLATFORM.config || window.CF_PLATFORM.config.ai) return '';
-  return `<div class="warnbox ai-banner">${icon('alert')}<span>${t('ai_banner')}</span><button class="btn small primary" data-act="ai-open">${t('ai_banner_btn')}</button></div>`;
+  const c = window.CF_PLATFORM && window.CF_PLATFORM.config;
+  if (!aiAdminOn() || !c) return '';
+  const db = c.db === 'temporary' ? `<div class="warnbox ai-banner" role="alert">${icon('alert')}<span>${t('db_temp_banner')}</span></div>` : '';
+  return db + (c.ai ? '' : `<div class="warnbox ai-banner">${icon('alert')}<span>${t('ai_banner')}</span><button class="btn small primary" data-act="ai-open">${t('ai_banner_btn')}</button></div>`);
 }
 Object.assign(ACT, {
   'ai-open'() { S.ui.admin.tab = 'ai'; aiAdmin().at = 0; if (location.hash === '#admin') render(); else location.hash = '#admin'; },

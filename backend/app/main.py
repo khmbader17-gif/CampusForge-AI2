@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 
 from . import ai
 from .core import (IDEA_STATUSES, PERMISSIONS, ROLES, SEED, STUDENT_ROLES, AIRequest, AuditLog, Base, Document, Idea, SessionLocal,
-                   SessionToken, User, add_missing_columns, can_read, can_write, clean_permissions, engine, has_perm, hash_password,
+                   SessionToken, User, add_missing_columns, can_read, can_write, clean_permissions, ensure_database, has_perm, hash_password,
                    manages_catalog, new_token, org_alias, permissions_of, settings, token_digest, utcnow, valid_path, verify_password)
 from .fgar.engine import (VERSION, Context, analyze, analyze_project, build_graph, clone_analysis, compare_states, gap_report,
                           parse_project_text, propagate, reconfigure, validate)
@@ -79,8 +79,9 @@ def upgrade_documents(db):
 
 
 def init_database():
-    Base.metadata.create_all(engine)
-    add_missing_columns(engine)
+    eng = ensure_database()
+    Base.metadata.create_all(eng)
+    add_missing_columns(eng)
     with SessionLocal() as db:
         if settings.admin_email and settings.admin_password:
             u = db.scalar(select(User).where(User.email == settings.admin_email))
@@ -251,7 +252,8 @@ def start_session(db, user, response: Response):
 def public_config(db=Depends(get_db)):
     signup = student_page(db)["signup"]
     return {"institution": settings.institution_name, "allowSignup": signup != "closed", "allowedDomains": settings.allowed_domains,
-            "autoApprove": signup == "open", "ai": ai.available(), "webSearch": ai.web_active(), "engine": VERSION}
+            "autoApprove": signup == "open", "ai": ai.available(), "webSearch": ai.web_active(), "engine": VERSION,
+            "db": "temporary" if settings.db_temporary else "ok"}
 
 
 class RegisterIn(BaseModel):
@@ -936,7 +938,7 @@ def save_ai_limits(body: LimitsIn, admin=Depends(admin_user), db=Depends(get_db)
 def health():
     with SessionLocal() as db:
         db.execute(select(1))
-    return {"ok": True, "engine": VERSION}
+    return {"ok": True, "engine": VERSION, "database": "temporary" if settings.db_temporary else "ok"}
 
 
 _page = {"mtime": None}
@@ -953,9 +955,25 @@ def _client_page():
     return _page
 
 
+@app.get("/api/version", include_in_schema=False)
+def client_version():
+    """Which web client the server is serving now: an open page that sees it change (an automatic deploy) offers to
+    reload. Cheap: the page is read again only when its file changes."""
+    if not (settings.frontend_dir / "index.html").exists():
+        return {"client": None, "engine": VERSION}
+    return {"client": _client_page()["etag"], "engine": VERSION}
+
+
 @app.get("/students", include_in_schema=False)
 def students_portal(request: Request):
     """The students' sign-in page: the same client, which shows students only the idea page."""
+    return index(request)
+
+
+@app.get("/supervisor", include_in_schema=False)
+@app.get("/supervisors", include_in_schema=False)
+def supervisors_portal(request: Request):
+    """Supervisors sign in at the main address; these addresses (the browser copy's #supervisor) open it too."""
     return index(request)
 
 
