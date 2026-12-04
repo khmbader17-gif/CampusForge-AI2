@@ -1,6 +1,7 @@
 # Keeps the free Render service awake in the daytime, so nobody waits a minute for it to wake up:
 # opens /healthz every 5 minutes from 07:00 to 22:00 Muscat time (03:00-17:59 UTC).
 # Another address? Set the repository variable SITE_URL (Settings > Secrets and variables > Actions > Variables).
+# Run it by hand (Actions > Keep the site awake > Run workflow) to see the site's version, AI and database status.
 name: Keep the site awake
 
 on:
@@ -25,3 +26,10 @@ jobs:
           done
           echo "the site did not answer" >&2
           exit 1
+      - name: Show the site's status (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://campusforge-ai.onrender.com' }}
+        run: |
+          echo "version: $(curl -fsS --max-time 60 "$SITE_URL/api/version" || echo 'not on this version yet')"
+          echo "config:  $(curl -fsS --max-time 60 "$SITE_URL/api/config")"
